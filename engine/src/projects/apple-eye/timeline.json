@@ -1,0 +1,52 @@
+{
+  "id": "apple-eye",
+  "title": "사과의 상처 자국이 숫자 1이 되고 네 값이 벌어져 박스가 되는 15초 세로 영상 (화면에 쓰지 않는 설명)",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "bpm": 112,
+  "safe": {"x": 0.07, "y": 0.12},
+  "scenes": [
+    {"id": "hook", "beats": 5, "energy": 0.5, "hold": [1.7, 4.2]},
+    {"id": "photo", "beats": 5, "energy": 0.35, "hold": [2.8, 4.6], "in": {"type": "cut"}},
+    {"id": "line", "beats": 6, "energy": 0.6, "hold": [2.55, 3.9], "in": {"type": "iris", "beats": 1, "x": 0.694, "y": 0.3125}},
+    {"id": "box", "beats": 7, "energy": 1, "hold": [0.95, 4.4, 5.9], "in": {"type": "cut"}},
+    {"id": "end", "beats": 5, "energy": 0.4, "hold": [2.2, 4.1], "in": {"type": "push", "beats": 1, "dir": "up"}}
+  ],
+  "music": {"style": "minimal", "root": "A", "mode": "minor", "progression": [0, 3, 5, 6, 0, 5, 2], "gain": 0.85},
+  "narration": null,
+  "sfx": [
+    {"scene": "hook", "beat": 0.26, "type": "tick", "gain": 0.5, "pan": 0.04},
+    {"scene": "hook", "beat": 0.58, "type": "thud", "gain": 0.55, "pan": 0.5},
+    {"scene": "hook", "beat": 1.0, "type": "impact", "gain": 0.45, "pan": 0},
+    {"scene": "hook", "beat": 3.74, "type": "swish", "gain": 0.5, "pan": 0.15},
+    {"scene": "hook", "beat": 4.59, "type": "swish", "gain": 0.4, "pan": 0},
+    {"scene": "hook", "beat": 4.92, "type": "tick", "gain": 1, "pan": 0},
+
+    {"scene": "photo", "beat": 0.54, "type": "whoosh", "gain": 0.5, "pan": 0.1},
+    {"scene": "photo", "beat": 1.5, "type": "tick", "gain": 0.9, "pan": 0.4},
+    {"scene": "photo", "beat": 1.9, "type": "pop", "gain": 0.6, "pan": 0.5},
+    {"scene": "photo", "beat": 3.48, "type": "impact", "gain": 0.35, "pan": 0.4},
+    {"scene": "photo", "beat": 4.65, "type": "tick", "gain": 0.4, "pan": 0.39},
+
+    {"scene": "line", "beat": 0.44, "type": "whoosh", "gain": 0.65, "pan": 0.39},
+    {"scene": "line", "beat": 1.0, "type": "shimmer", "gain": 0.75, "pan": 0.35},
+    {"scene": "line", "beat": 2.06, "type": "tick", "gain": 0.9, "pan": 0.2},
+    {"scene": "line", "beat": 3.16, "type": "pop", "gain": 0.65, "pan": 0.43},
+    {"scene": "line", "beat": 4.39, "type": "swish", "gain": 0.75, "pan": 0},
+    {"scene": "line", "beat": 5.8, "type": "thud", "gain": 0.9, "pan": -0.5},
+
+    {"scene": "box", "beat": 1.6, "type": "thud", "gain": 0.75, "pan": 0.04},
+    {"scene": "box", "beat": 2.0, "type": "riser", "gain": 0.55, "pan": 0},
+    {"scene": "box", "beat": 3.04, "type": "impact", "gain": 1, "pan": 0.04},
+    {"scene": "box", "beat": 4.04, "type": "tick", "gain": 1, "pan": -0.05},
+    {"scene": "box", "beat": 5.0, "type": "pop", "gain": 0.8, "pan": -0.6},
+    {"scene": "box", "beat": 6.4, "type": "swish", "gain": 0.4, "pan": 0},
+
+    {"scene": "end", "beat": 0.44, "type": "whoosh", "gain": 0.5, "pan": 0},
+    {"scene": "end", "beat": 1.33, "type": "impact", "gain": 0.4, "pan": -0.3},
+    {"scene": "end", "beat": 1.4, "type": "shimmer", "gain": 0.55, "pan": -0.15},
+    {"scene": "end", "beat": 2.57, "type": "thud", "gain": 0.65, "pan": -0.1},
+    {"scene": "end", "beat": 3.62, "type": "tick", "gain": 0.9, "pan": 0}
+  ]
+}

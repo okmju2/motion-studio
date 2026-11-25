@@ -1,0 +1,35 @@
+{
+  "name": "motion-studio-engine",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "studio": "remotion studio",
+    "new": "node scripts/new.mjs",
+    "check": "node scripts/check.mjs",
+    "audio": "node scripts/audio.mjs",
+    "verify": "node scripts/verify.mjs",
+    "listen": "node scripts/listen.mjs",
+    "render": "node scripts/render.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "5.3.0",
+    "@remotion/bundler": "4.0.546",
+    "@remotion/cli": "4.0.546",
+    "@remotion/fonts": "4.0.546",
+    "@remotion/media-utils": "4.0.546",
+    "@remotion/motion-blur": "4.0.546",
+    "@remotion/noise": "4.0.546",
+    "@remotion/paths": "4.0.546",
+    "@remotion/renderer": "4.0.546",
+    "@remotion/shapes": "4.0.546",
+    "@remotion/transitions": "4.0.546",
+    "@types/react": "19.0.0",
+    "pretendard": "1.3.9",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "remotion": "4.0.546",
+    "sharp": "0.35.5",
+    "typescript": "5.8.3"
+  }
+}

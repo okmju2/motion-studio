@@ -1,0 +1,465 @@
+{
+ "id": "showcase",
+ "title": "맞물린다",
+ "fps": 30,
+ "width": 1920,
+ "height": 1080,
+ "bpm": 116,
+ "safe": {
+  "x": 0.05,
+  "y": 0.06
+ },
+ "scenes": [
+  {
+   "id": "hook",
+   "beats": 6,
+   "energy": 0.45,
+   "hold": [
+    2.2,
+    5
+   ],
+   "hits": [
+    0.17,
+    0.51,
+    0.68,
+    0.85,
+    1.02,
+    1.19,
+    1.36
+   ]
+  },
+  {
+   "id": "same",
+   "beats": 6,
+   "energy": 0.55,
+   "hold": [
+    3
+   ],
+   "in": {
+    "type": "push",
+    "beats": 1,
+    "dir": "left"
+   }
+  },
+  {
+   "id": "why",
+   "beats": 8,
+   "energy": 0.3,
+   "hold": [
+    5.5
+   ],
+   "in": {
+    "type": "zoom",
+    "beats": 1.25
+   }
+  },
+  {
+   "id": "plan",
+   "beats": 4,
+   "energy": 0.75,
+   "hold": [
+    2.6
+   ],
+   "in": {
+    "type": "wipe",
+    "beats": 1,
+    "dir": "left",
+    "color": "accent"
+   }
+  },
+  {
+   "id": "look",
+   "beats": 4,
+   "energy": 0.75,
+   "hold": [
+    2.6
+   ],
+   "in": {
+    "type": "push",
+    "beats": 0.75,
+    "dir": "up"
+   }
+  },
+  {
+   "id": "move",
+   "beats": 4,
+   "energy": 0.8,
+   "hold": [
+    2.6
+   ]
+  },
+  {
+   "id": "sound",
+   "beats": 4,
+   "energy": 0.85,
+   "hold": [
+    2.6
+   ],
+   "in": {
+    "type": "iris",
+    "beats": 0.75,
+    "x": 0.849,
+    "y": 0.3
+   },
+   "hits": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "id": "check",
+   "beats": 4,
+   "energy": 0.2,
+   "hold": [
+    2.4
+   ]
+  },
+  {
+   "id": "align",
+   "beats": 8,
+   "energy": 1,
+   "hold": [
+    4
+   ]
+  },
+  {
+   "id": "end",
+   "beats": 8,
+   "energy": 0.4,
+   "hold": [
+    5
+   ]
+  }
+ ],
+ "music": {
+  "style": "pulse",
+  "root": "D",
+  "mode": "dorian",
+  "progression": [
+   0,
+   3,
+   5,
+   4
+  ],
+  "gain": 1
+ },
+ "narration": null,
+ "sfx": [
+  {
+   "scene": "hook",
+   "beat": 0,
+   "type": "tick",
+   "gain": 0.9,
+   "pan": -0.3
+  },
+  {
+   "scene": "hook",
+   "beat": 0.17,
+   "type": "tick",
+   "gain": 0.9,
+   "pan": -0.24
+  },
+  {
+   "scene": "hook",
+   "beat": 0.51,
+   "type": "tick",
+   "gain": 0.9,
+   "pan": -0.12
+  },
+  {
+   "scene": "hook",
+   "beat": 0.68,
+   "type": "tick",
+   "gain": 0.9,
+   "pan": -0.06
+  },
+  {
+   "scene": "hook",
+   "beat": 0.85,
+   "type": "tick",
+   "gain": 0.9,
+   "pan": 0
+  },
+  {
+   "scene": "hook",
+   "beat": 1.02,
+   "type": "tick",
+   "gain": 0.9,
+   "pan": 0.06
+  },
+  {
+   "scene": "hook",
+   "beat": 1.19,
+   "type": "tick",
+   "gain": 0.9,
+   "pan": 0.12
+  },
+  {
+   "scene": "hook",
+   "beat": 1.36,
+   "type": "tick",
+   "gain": 0.9,
+   "pan": 0.18
+  },
+  {
+   "scene": "hook",
+   "beat": 2.9,
+   "type": "glitch",
+   "gain": 0.9,
+   "pan": 0.2
+  },
+  {
+   "scene": "hook",
+   "beat": 2.85,
+   "type": "impact",
+   "gain": 0.75,
+   "pan": 0
+  },
+  {
+   "scene": "same",
+   "beat": 0.5,
+   "type": "whoosh",
+   "gain": 0.9,
+   "pan": -0.3
+  },
+  {
+   "scene": "same",
+   "beat": 1.2,
+   "type": "thud",
+   "gain": 0.8,
+   "pan": 0
+  },
+  {
+   "scene": "same",
+   "beat": 3.1,
+   "type": "pop",
+   "gain": 0.6,
+   "pan": -0.1
+  },
+  {
+   "scene": "why",
+   "beat": 0.6,
+   "type": "whoosh",
+   "gain": 1,
+   "pan": 0
+  },
+  {
+   "scene": "why",
+   "beat": 2.8,
+   "type": "swish",
+   "gain": 1,
+   "pan": 0.4
+  },
+  {
+   "scene": "why",
+   "beat": 3.35,
+   "type": "tick",
+   "gain": 0.6,
+   "pan": 0.45
+  },
+  {
+   "scene": "why",
+   "beat": 3.5100000000000002,
+   "type": "tick",
+   "gain": 0.6,
+   "pan": 0.45
+  },
+  {
+   "scene": "why",
+   "beat": 3.67,
+   "type": "tick",
+   "gain": 0.6,
+   "pan": 0.45
+  },
+  {
+   "scene": "why",
+   "beat": 3.83,
+   "type": "tick",
+   "gain": 0.6,
+   "pan": 0.45
+  },
+  {
+   "scene": "why",
+   "beat": 3.99,
+   "type": "tick",
+   "gain": 0.6,
+   "pan": 0.45
+  },
+  {
+   "scene": "why",
+   "beat": 8,
+   "type": "reverse",
+   "gain": 0.6,
+   "pan": 0
+  },
+  {
+   "scene": "plan",
+   "beat": 0.5,
+   "type": "whoosh",
+   "gain": 1,
+   "pan": 0
+  },
+  {
+   "scene": "plan",
+   "beat": 0.9,
+   "type": "thud",
+   "gain": 0.9,
+   "pan": -0.4
+  },
+  {
+   "scene": "plan",
+   "beat": 2.4,
+   "type": "shimmer",
+   "gain": 0.6,
+   "pan": 0.6
+  },
+  {
+   "scene": "look",
+   "beat": 0.4,
+   "type": "swish",
+   "gain": 0.9,
+   "pan": 0
+  },
+  {
+   "scene": "look",
+   "beat": 0.8,
+   "type": "thud",
+   "gain": 0.6,
+   "pan": 0.4
+  },
+  {
+   "scene": "look",
+   "beat": 1.1,
+   "type": "thud",
+   "gain": 0.6,
+   "pan": 0.7
+  },
+  {
+   "scene": "look",
+   "beat": 3.5,
+   "type": "whoosh",
+   "gain": 0.8,
+   "pan": 0.3
+  },
+  {
+   "scene": "move",
+   "beat": 0.2,
+   "type": "swish",
+   "gain": 1,
+   "pan": -0.5
+  },
+  {
+   "scene": "move",
+   "beat": 1.4,
+   "type": "pop",
+   "gain": 0.6,
+   "pan": 0.6
+  },
+  {
+   "scene": "sound",
+   "beat": 0.35,
+   "type": "whoosh",
+   "gain": 0.9,
+   "pan": 0.5
+  },
+  {
+   "scene": "sound",
+   "beat": 1,
+   "type": "thud",
+   "gain": 1,
+   "pan": 0
+  },
+  {
+   "scene": "sound",
+   "beat": 2,
+   "type": "thud",
+   "gain": 1,
+   "pan": 0
+  },
+  {
+   "scene": "sound",
+   "beat": 3.5,
+   "type": "riser",
+   "gain": 0.5,
+   "pan": 0
+  },
+  {
+   "scene": "check",
+   "beat": 0.9,
+   "type": "tick",
+   "gain": 1,
+   "pan": 0
+  },
+  {
+   "scene": "check",
+   "beat": 1.1,
+   "type": "tick",
+   "gain": 0.8,
+   "pan": 0
+  },
+  {
+   "scene": "check",
+   "beat": 4,
+   "type": "reverse",
+   "gain": 0.8,
+   "pan": 0
+  },
+  {
+   "scene": "align",
+   "beat": 0.2,
+   "type": "swish",
+   "gain": 0.7,
+   "pan": 0
+  },
+  {
+   "scene": "align",
+   "beat": 2,
+   "type": "riser",
+   "gain": 0.8,
+   "pan": 0
+  },
+  {
+   "scene": "align",
+   "beat": 2,
+   "type": "impact",
+   "gain": 1,
+   "pan": 0
+  },
+  {
+   "scene": "align",
+   "beat": 2.1,
+   "type": "shimmer",
+   "gain": 0.8,
+   "pan": 0
+  },
+  {
+   "scene": "align",
+   "beat": 6.1,
+   "type": "whoosh",
+   "gain": 0.8,
+   "pan": 0.3
+  },
+  {
+   "scene": "align",
+   "beat": 7.1,
+   "type": "thud",
+   "gain": 0.6,
+   "pan": 0.4
+  },
+  {
+   "scene": "end",
+   "beat": 0.95,
+   "type": "thud",
+   "gain": 0.8,
+   "pan": -0.4
+  },
+  {
+   "scene": "end",
+   "beat": 2.8,
+   "type": "shimmer",
+   "gain": 0.45,
+   "pan": -0.3
+  }
+ ]
+}

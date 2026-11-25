@@ -1,0 +1,2 @@
+# 소리는 node scripts/audio.mjs <id> 로 다시 만든다(결정적 합성)
+engine/public/projects/*/mix.wav
