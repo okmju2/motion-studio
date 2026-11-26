@@ -92,6 +92,8 @@ src/projects/<id>/
 | `이후 소스가 바뀌었습니다` | check → verify를 다시 돌린 뒤 render |
 | 렌더가 느리다 | 큰 `blur` 필터·Particles 수를 줄인다 |
 | 글자 일부가 잘린다 | `leading`을 1.1 이상으로 하거나 reveal을 rise로 |
+| `text-hidden` / `text-part` | 글자 획이 다른 층(면·사진·마스크)에 가렸다. verify가 '글자 획만 투명'과 '가림 없는 글자만' 그림을 따로 렌더해 보이는 비율을 잰다. 가린 층을 옮기거나 글자를 그 위로 올린다 |
+| verify가 아무 출력 없이 끝난다 | Node가 정상 종료하면 "완료 전에 종료됨" 경고가 나온다. 그것도 없으면 프로세스가 외부에서 죽은 것이므로 그대로 다시 실행한다(이전 결과는 시작 때 지워져 남지 않는다) |
 | 디스크 부족 | `engine/out/<id>/low` 및 오래된 `out/` 폴더 정리(사용자 확인 후) |
 
 Windows에서 번들 FFmpeg 또는 FFprobe가 충돌하면 Remotion compositor 패키지의 복사본과 호환 FFmpeg·FFprobe를 engine/.tools/remotion-binaries/에 두면 render와 listen에서 자동으로 찾는다. 다른 경로는 MOTION_STUDIO_BINARIES_DIR로 지정한다. remotion.exe와 동봉 DLL을 함께 두고, FFmpeg는 Remotion 4.0.546의 filter_script:a와 zscale을 지원하는 빌드를 사용한다.

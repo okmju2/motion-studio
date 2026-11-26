@@ -18,16 +18,12 @@ export const SeamPhoto: React.FC = () => {
   const on = f >= SEAM.startF && f < SEAM.endF;
   const col = useColor();
   const p = smooth((b - 23) / 0.97);
-  // push가 나가는 장면을 0.96배로 줄여 양옆에 비치는 루트 배경을 같은 식으로 어둡게 덮는다(05 8번)
   const {q, top, edge} = pushAt(f - SEAM.startF);
-  const side = on ? 21.6 * q + 1 : 0;
   const sheet = on ? Math.max(0, top - edge) : 0; // 장면이 아직 못 온 자리의 크림 면
   const seal = on && edge - top > 4 ? 6 : 0; // 남청과 남청이 만나는 줄의 실선을 가린다
   return (
     <Stage>
       <g style={{filter: `brightness(${1 - 0.45 * q})`}}>
-        <rect x={0} y={0} width={side} height={top} fill={col('bg')} />
-        <rect x={W - side} y={0} width={side} height={top} fill={col('bg')} />
         <rect x={0} y={top - 3} width={W} height={seal} fill={col('bg')} />
       </g>
       <rect x={0} y={edge} width={W} height={sheet > 0 ? sheet + 2 : 0} fill={col('surface')} />

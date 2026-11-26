@@ -8,7 +8,8 @@ import {loadFonts} from './fonts';
 
 loadFonts();
 
-export type FilmProps = {qa: boolean; analysis: boolean};
+/** textOnly: 검수용. 다른 층을 모두 숨기고 글자 획만 흰 바탕에 검게 그린다(가림 없는 '있어야 할 획'). noText: 검수용. 글자 획만 투명하게 그린다(마커·배경은 그대로). verify가 글자 있는 프레임과 비교해 획 픽셀을 찾는다 */
+export type FilmProps = {qa: boolean; analysis: boolean; noText?: boolean; textOnly?: boolean};
 export type Project = {timeline: Timeline; theme: Theme; scenes: Record<string, React.FC>; overlay?: React.FC};
 export const defineProject = (p: Project) => ({...p, Component: ((props: FilmProps) => <Film project={p} {...props} />) as React.FC<FilmProps>});
 
@@ -19,11 +20,17 @@ const dirVec = {left: [1, 0], right: [-1, 0], up: [0, 1], down: [0, -1]} as cons
 const wipeEdge = (tr: Transition, t: number) => { const e = 132 - 178 * ease.swift(t); return tr.dir === 'right' ? 100 - e : e; };
 const SKEW = Math.tan((9 * Math.PI) / 180);
 
-const incoming = (tr: Transition, t: number, aspect: number): React.CSSProperties => {
+const incoming = (tr: Transition, t: number, w: number, h: number): React.CSSProperties => {
+  const aspect = w / h;
   const p = ease.swift(t);
   const [dx, dy] = dirVec[tr.dir ?? 'left'];
   switch (tr.type) {
-    case 'iris': return {clipPath: `circle(${ease.move(t) * 125}% at ${(tr.x ?? 0.5) * 100}% ${(tr.y ?? 0.5) * 100}%)`};
+    case 'iris': {
+      // clip-path는 원 가장자리 안티앨리어싱에서 장면 상자 배경이 섞여 1px 선이 남는다. 1.5px로 부드럽게 끝나는 마스크를 쓴다
+      const r = ease.move(t) * 1.25 * Math.hypot(w, h) / Math.SQRT2; const at = `${(tr.x ?? 0.5) * 100}% ${(tr.y ?? 0.5) * 100}%`;
+      const m = r <= 0 ? 'linear-gradient(transparent, transparent)' : `radial-gradient(circle at ${at}, #000 ${Math.max(0, r - 0.75)}px, transparent ${r + 0.75}px)`;
+      return {maskImage: m, WebkitMaskImage: m};
+    }
     case 'push': return {transform: `translate(${dx * (1 - p) * 100}%, ${dy * (1 - p) * 100}%)`};
     case 'wipe': {
       const x = wipeEdge(tr, t);
@@ -36,11 +43,12 @@ const incoming = (tr: Transition, t: number, aspect: number): React.CSSPropertie
     default: return {};
   }
 };
-const outgoing = (tr: Transition, t: number, bg: string): React.CSSProperties => {
+const outgoing = (tr: Transition, t: number): React.CSSProperties => {
   const p = ease.swift(t);
   const [dx, dy] = dirVec[tr.dir ?? 'left'];
   switch (tr.type) {
-    case 'push': return {transform: `translate(${-dx * p * 34}%, ${-dy * p * 34}%) scale(${1 - p * 0.04})`, filter: `brightness(${1 - p * 0.45})`, boxShadow: `0 0 0 100px ${bg}`}; // 축소로 드러나는 가장자리도 같이 어두워지게
+    // 축소하지 않는다: 줄이면 양옆으로 장면 밖(루트 배경)이 비친다. 깊이는 밀림과 어두워짐으로만 낸다
+    case 'push': return {transform: `translate(${-dx * p * 34}%, ${-dy * p * 34}%)`, filter: `brightness(${1 - p * 0.45})`};
     case 'iris': return {transform: `scale(${1 + ease.move(t) * (tr.zoom ?? 0.07)})`};
     case 'wipe': return {transform: `translateX(${(tr.dir === 'right' ? 1 : -1) * p * 5}%)`};
     case 'zoom': {
@@ -85,12 +93,12 @@ const SceneBox: React.FC<{inTr?: Transition; outTr?: Transition; inF: number; ou
   const f = useCurrentFrame();
   const {width, height} = useVideoConfig();
   let style: React.CSSProperties = {};
-  if (inTr && inF > 0 && f < inF) style = {...style, ...incoming(inTr, clamp(f / inF), width / height)};
-  if (outTr && outF > 0 && f >= lenF) style = {...style, ...outgoing(outTr, clamp((f - lenF) / outF), bg)};
+  if (inTr && inF > 0 && f < inF) style = {...style, ...incoming(inTr, clamp(f / inF), width, height)};
+  if (outTr && outF > 0 && f >= lenF) style = {...style, ...outgoing(outTr, clamp((f - lenF) / outF))};
   return <AbsoluteFill style={{background: bg, overflow: 'hidden', ...style}}>{children}</AbsoluteFill>;
 };
 
-export const Film: React.FC<FilmProps & {project: Project}> = ({project, qa, analysis}) => {
+export const Film: React.FC<FilmProps & {project: Project}> = ({project, qa, analysis, noText, textOnly}) => {
   const {timeline: t, theme, scenes, overlay: Overlay} = project;
   const trF = (tr?: Transition) => (tr && tr.type !== 'cut' ? b2f(tr.beats ?? 1, t) : 0);
   return (
@@ -119,6 +127,8 @@ export const Film: React.FC<FilmProps & {project: Project}> = ({project, qa, ana
       </AbsoluteFill>
       {t.music !== null && !qa && !analysis ? <Audio src={staticFile(`projects/${t.id}/mix.wav`)} /> : null}
       {t.narration && !qa && !analysis ? <Audio src={staticFile(`projects/${t.id}/${t.narration.file}`)} volume={t.narration.gain ?? 1} /> : null}
+      {noText ? <style>{'[data-qa="text"],[data-qa="text"] *,[data-deco],[data-deco] *{color:transparent!important;-webkit-text-stroke-color:transparent!important;text-shadow:none!important}'}</style> : null}
+      {textOnly ? <style>{'html,body{background:#fff!important}body *{visibility:hidden!important;background:transparent!important;box-shadow:none!important}[data-qa="text"] *:not(:has(*)){visibility:visible!important;color:#000!important;-webkit-text-stroke-color:#000!important;text-shadow:none!important;filter:none!important}'}</style> : null}
       {qa ? <Probe /> : null}
     </ThemeProvider>
   );
@@ -151,7 +161,9 @@ const Probe: React.FC = () => {
       const clip = el.parentElement && getComputedStyle(el.parentElement).overflow === 'hidden' ? el.parentElement.getBoundingClientRect() : null;
       const seen = (x: Element) => { if (!clip) return 1; const q = x.getBoundingClientRect(); return q.height ? Math.max(0, Math.min(q.bottom, clip.bottom) - Math.max(q.top, clip.top)) / q.height : 1; };
       const opacity = leaf.length ? leaf.reduce((a, x) => a + opacityOf(x) * seen(x), 0) / leaf.length : opacityOf(el);
-      return {text: el.textContent ?? '', role: el.getAttribute('data-role'), x: (r.left - host.left) * k, y: (r.top - host.top) * k, w: r.width * k, h: r.height * k, font: parseFloat(getComputedStyle(el).fontSize) * s, opacity};
+      // 글자 단위(한 자·한 단어·한 줄) 상자: verify가 단위마다 획이 보이는지와 대비를 잰다
+      const units = leaf.map((x) => { const q = x.getBoundingClientRect(); return {c: x.textContent ?? '', x: (q.left - host.left) * k, y: (q.top - host.top) * k, w: q.width * k, h: q.height * k, o: opacityOf(x) * seen(x)}; });
+      return {text: el.textContent ?? '', role: el.getAttribute('data-role'), x: (r.left - host.left) * k, y: (r.top - host.top) * k, w: r.width * k, h: r.height * k, font: parseFloat(getComputedStyle(el).fontSize) * s, opacity, units};
     });
     const stray: string[] = [];
     const w = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);

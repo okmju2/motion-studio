@@ -34,6 +34,8 @@ async function sheet(bufs, file, cols, labels = []) {
 // ── 1) 정지 프레임 레이아웃 검사
 const safe = t.safe ?? {x: 0.05, y: 0.06};
 const cq = await comp(serveUrl, id, {qa: true, analysis: false});
+// 컴포넌트는 selectComposition 때의 props를 받으므로 글자 없는 그림용 구성을 따로 고른다
+const cg = await comp(serveUrl, id, {qa: false, analysis: false, noText: true}); const co = await comp(serveUrl, id, {qa: false, analysis: false, textOnly: true});
 const holdDir = path.join(O, 'holds'); fs.rmSync(holdDir, {recursive: true, force: true}); fs.mkdirSync(holdDir, {recursive: true});
 const short = Math.min(t.width, t.height);
 for (let i = 0; i < t.scenes.length; i++) {
@@ -47,6 +49,9 @@ for (let i = 0; i < t.scenes.length; i++) {
     probe.stray.forEach((x) => add('FAIL', 'stray-text', `T 밖의 글자: "${x}"`, at));
     const vis = probe.texts.filter((x) => x.opacity > 0.25 && x.w > 1 && x.text.trim() && x.x < t.width && x.x + x.w > 0 && x.y < t.height && x.y + x.h > 0);
     const {data, info} = await sharp(file).removeAlpha().raw().toBuffer({resolveWithObject: true});
+    // 같은 프레임을 글자 획만 투명하게 다시 그린다. 두 그림이 다른 픽셀 = 실제로 보이는 획, 글자 없는 그림 = 획 바로 뒤 배경
+    const {buffer: gb} = await renderStill({composition: cg, serveUrl, frame, inputProps: {qa: false, analysis: false, noText: true}, ...log}); const ghost = await sharp(gb).removeAlpha().raw().toBuffer();
+    const {buffer: ob} = await renderStill({composition: co, serveUrl, frame, inputProps: {qa: false, analysis: false, textOnly: true}, ...log}); const only = await sharp(ob).flatten({background: '#fff'}).removeAlpha().raw().toBuffer();
     const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
     for (const x of vis) {
       const name = `"${x.text.slice(0, 18)}"`;
@@ -55,10 +60,21 @@ for (let i = 0; i < t.scenes.length; i++) {
       if (x.x < sx || x.y < sy || x.x + x.w > t.width - sx || x.y + x.h > t.height - sy) add('FAIL', 'safe-area', `${name} 안전영역 이탈 (x${x.x.toFixed(0)}~${(x.x + x.w).toFixed(0)}, y${x.y.toFixed(0)}~${(x.y + x.h).toFixed(0)})`, at);
       if (x.font < short * 0.022) add('FAIL', 'small-text', `${name} ${x.font.toFixed(0)}px < ${(short * 0.022).toFixed(0)}px`, at);
       const x0 = Math.max(0, Math.floor(x.x)), x1 = Math.min(info.width, Math.ceil(x.x + x.w)), y0 = Math.max(0, Math.floor(x.y)), y1 = Math.min(info.height, Math.ceil(x.y + x.h));
-      const L = []; for (let yy = y0; yy < y1; yy += 2) for (let xx = x0; xx < x1; xx += 2) { const k = (yy * info.width + xx) * 3; L.push(0.2126 * lin(data[k]) + 0.7152 * lin(data[k + 1]) + 0.0722 * lin(data[k + 2])); }
-      if (L.length > 50) { L.sort((a, b) => a - b); const hi = L[Math.floor(L.length * 0.97)], lo = L[Math.floor(L.length * 0.03)]; const cr = (hi + 0.05) / (lo + 0.05); const need = x.font >= short * 0.044 ? 3 : 4.5; if (cr < need) add('FAIL', 'contrast', `${name} 대비 ${cr.toFixed(1)} < ${need}`, at);
-        // 일부만 가려진 글자: 글자 한 자 폭의 칸(위·아래 절반)으로 나눠 다시 잰다
-        else { const cols = Math.max(1, Math.min(24, Math.floor((x1 - x0) / Math.max(1, x.font)))); const low = []; for (let r = 0; r < 2; r++) for (let q = 0; q < cols; q++) { const C = []; const ya = y0 + ((y1 - y0) * (r ? 0.5 : 0.12)), yb = y0 + (y1 - y0) * (r ? 0.88 : 0.5); for (let yy = Math.floor(ya); yy < yb; yy += 2) for (let xx = Math.floor(x0 + ((x1 - x0) * q) / cols); xx < x0 + ((x1 - x0) * (q + 1)) / cols; xx += 2) { const k = (yy * info.width + xx) * 3; C.push(0.2126 * lin(data[k]) + 0.7152 * lin(data[k + 1]) + 0.0722 * lin(data[k + 2])); } if (C.length < 50) continue; C.sort((a, b) => a - b); const c2 = (C[Math.floor(C.length * 0.97)] + 0.05) / (C[Math.floor(C.length * 0.03)] + 0.05); if (c2 < need) low.push(`${r ? '아래' : '위'}${q + 1}/${cols} ${c2.toFixed(1)}`); } if (low.length) add('WARN', 'contrast-part', `${name} 일부 구역 대비 부족(${low.join(', ')} < ${need}): 가려졌는지 hold 이미지로 확인`, at); } }
+      // 대비·가림: 글자 단위(한 자, 줄 단위 글자는 글자 한 자 폭 칸)마다 획 픽셀을 찾아 획 색과 그 뒤 배경을 비교한다
+      const need = x.font >= short * 0.044 ? 3 : 4.5; const lum = (buf, k) => 0.2126 * lin(buf[k]) + 0.7152 * lin(buf[k + 1]) + 0.0722 * lin(buf[k + 2]);
+      const cells = []; for (const u of (x.units?.length ? x.units : [{c: x.text, x: x.x, y: x.y, w: x.w, h: x.h, o: x.opacity}])) { if (!u.c.trim() || u.o < 0.5 || u.w < 1) continue; const ch = Array.from(u.c); const n = ch.length === 1 ? 1 : Math.max(1, Math.round(u.w / x.font)); for (let q = 0; q < n; q++) cells.push({c: ch.length === 1 ? u.c : ch[Math.min(ch.length - 1, Math.floor((q * ch.length) / n))], x: u.x + (u.w * q) / n, y: u.y, w: u.w / n, h: u.h}); }
+      // want = 가림 없이 그렸을 때의 획 픽셀(textOnly), ink = 실제 화면에서 글자 때문에 달라진 픽셀. 보이는 비율 = ink∩want / want
+      const res = cells.map((c) => { const ink = []; let want = 0, seenPx = 0; for (let yy = Math.max(0, Math.floor(c.y)); yy < Math.min(info.height, Math.ceil(c.y + c.h)); yy++) for (let xx = Math.max(0, Math.floor(c.x)); xx < Math.min(info.width, Math.ceil(c.x + c.w)); xx++) { const k = (yy * info.width + xx) * 3; if (only[k] + only[k + 1] + only[k + 2] > 380) continue; want++; const d = Math.abs(data[k] - ghost[k]) + Math.abs(data[k + 1] - ghost[k + 1]) + Math.abs(data[k + 2] - ghost[k + 2]); if (d > 24) { seenPx++; ink.push([d, lum(data, k), lum(ghost, k)]); } }
+        if (want < 12) return {...c, want, vis: null, cr: null}; const vis = seenPx / want; if (ink.length < 12) return {...c, want, vis, cr: null};
+        ink.sort((p2, q2) => q2[0] - p2[0]); const core = ink.slice(0, Math.max(6, Math.ceil(ink.length / 2))); const med = (i) => core.map((v) => v[i]).sort((p2, q2) => p2 - q2)[Math.floor(core.length / 2)]; const lt = med(1), lb = med(2);
+        return {...c, want, vis, cr: (Math.max(lt, lb) + 0.05) / (Math.min(lt, lb) + 0.05)}; });
+      if (process.env.VDBG) console.log(name, JSON.stringify(res.map((r) => [r.c, r.want, r.vis && +r.vis.toFixed(2), r.cr && +r.cr.toFixed(1)])));
+      const hidden = res.filter((r) => r.vis !== null && r.vis < 0.7); const part = res.filter((r) => r.vis !== null && r.vis >= 0.7 && r.vis < 0.9);
+      if (hidden.length) add('FAIL', 'text-hidden', `${name} 글자 획의 30% 넘게 다른 층에 가렸다: ${hidden.map((r) => r.c + ' ' + Math.round(r.vis * 100) + '%').join(', ')}`, at);
+      if (part.length) add('WARN', 'text-part', `${name} 획이 일부 가렸다: ${part.map((r) => r.c + ' ' + Math.round(r.vis * 100) + '%').join(', ')} 보임`, at);
+      const low = res.filter((r) => r.cr !== null && r.cr < need); const crs = res.filter((r) => r.cr !== null).map((r) => r.cr);
+      if (low.length) add('FAIL', 'contrast', `${name} 획과 바로 뒤 배경의 대비 부족: ${low.slice(0, 8).map((r) => r.c + ' ' + r.cr.toFixed(1)).join(', ')} < ${need}`, at);
+      else if (!crs.length && !hidden.length) add('WARN', 'contrast', `${name} 획 픽셀을 찾지 못해 대비를 재지 못했다: hold 이미지로 확인`, at);
     }
     for (let a = 0; a < vis.length; a++) for (let b = a + 1; b < vis.length; b++) { const p = vis[a], q = vis[b]; const ow = Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x), oh = Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y); if (ow > 4 && oh > Math.min(p.h, q.h) * 0.3) add('FAIL', 'text-overlap', `"${p.text.slice(0, 12)}" ↔ "${q.text.slice(0, 12)}" 겹침`, at); }
     if (new Set(vis.map((x) => Math.round(x.font))).size > 4) add('WARN', 'type-scale', `한 화면 글자 크기 ${new Set(vis.map((x) => Math.round(x.font))).size}종: 4종 이하로`, at);
