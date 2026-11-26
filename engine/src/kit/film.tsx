@@ -36,12 +36,12 @@ const incoming = (tr: Transition, t: number, aspect: number): React.CSSPropertie
     default: return {};
   }
 };
-const outgoing = (tr: Transition, t: number): React.CSSProperties => {
+const outgoing = (tr: Transition, t: number, bg: string): React.CSSProperties => {
   const p = ease.swift(t);
   const [dx, dy] = dirVec[tr.dir ?? 'left'];
   switch (tr.type) {
-    case 'push': return {transform: `translate(${-dx * p * 34}%, ${-dy * p * 34}%) scale(${1 - p * 0.04})`, filter: `brightness(${1 - p * 0.45})`};
-    case 'iris': return {transform: `scale(${1 + ease.move(t) * 0.07})`};
+    case 'push': return {transform: `translate(${-dx * p * 34}%, ${-dy * p * 34}%) scale(${1 - p * 0.04})`, filter: `brightness(${1 - p * 0.45})`, boxShadow: `0 0 0 100px ${bg}`}; // 축소로 드러나는 가장자리도 같이 어두워지게
+    case 'iris': return {transform: `scale(${1 + ease.move(t) * (tr.zoom ?? 0.07)})`};
     case 'wipe': return {transform: `translateX(${(tr.dir === 'right' ? 1 : -1) * p * 5}%)`};
     case 'zoom': {
       const k = ease.exit(clamp(t / 0.6));
@@ -86,7 +86,7 @@ const SceneBox: React.FC<{inTr?: Transition; outTr?: Transition; inF: number; ou
   const {width, height} = useVideoConfig();
   let style: React.CSSProperties = {};
   if (inTr && inF > 0 && f < inF) style = {...style, ...incoming(inTr, clamp(f / inF), width / height)};
-  if (outTr && outF > 0 && f >= lenF) style = {...style, ...outgoing(outTr, clamp((f - lenF) / outF))};
+  if (outTr && outF > 0 && f >= lenF) style = {...style, ...outgoing(outTr, clamp((f - lenF) / outF), bg)};
   return <AbsoluteFill style={{background: bg, overflow: 'hidden', ...style}}>{children}</AbsoluteFill>;
 };
 
@@ -147,7 +147,10 @@ const Probe: React.FC = () => {
       let s = 1;
       chain(el, (e) => { const tf = getComputedStyle(e).transform; if (tf && tf !== 'none') { const m = new DOMMatrix(tf); s *= Math.hypot(m.a, m.b) || 1; } });
       const leaf = Array.from(el.querySelectorAll('span')).filter((x) => x.children.length === 0 && x.textContent?.trim());
-      const opacity = leaf.length ? leaf.reduce((a, x) => a + opacityOf(x), 0) / leaf.length : opacityOf(el);
+      // mask 등장·퇴장은 투명도가 아니라 부모의 잘림으로 숨으므로, 잘린 비율만큼 보이지 않는 것으로 친다
+      const clip = el.parentElement && getComputedStyle(el.parentElement).overflow === 'hidden' ? el.parentElement.getBoundingClientRect() : null;
+      const seen = (x: Element) => { if (!clip) return 1; const q = x.getBoundingClientRect(); return q.height ? Math.max(0, Math.min(q.bottom, clip.bottom) - Math.max(q.top, clip.top)) / q.height : 1; };
+      const opacity = leaf.length ? leaf.reduce((a, x) => a + opacityOf(x) * seen(x), 0) / leaf.length : opacityOf(el);
       return {text: el.textContent ?? '', role: el.getAttribute('data-role'), x: (r.left - host.left) * k, y: (r.top - host.top) * k, w: r.width * k, h: r.height * k, font: parseFloat(getComputedStyle(el).fontSize) * s, opacity};
     });
     const stray: string[] = [];

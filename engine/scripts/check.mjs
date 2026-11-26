@@ -51,7 +51,9 @@ if (fades > 1) add('WARN', 'fade-crutch', `fade 전환 ${fades}회: 의미 있�
 const E = t.scenes.map((s) => s.energy ?? 0.5);
 if (t.scenes.length > 3 && Math.max(...E) - Math.min(...E) < 0.35) add('WARN', 'flat-energy', '장면 energy 차이가 작아 기승전결이 없다', 'timeline.json');
 const ids = new Set(t.scenes.map((s) => s.id));
-for (const x of t.sfx ?? []) { const s = t.scenes.find((k) => k.id === x.scene); if (!ids.has(x.scene) || x.beat > s.beats) add('FAIL', 'sfx-range', `sfx ${x.scene}@${x.beat} 위치 오류`, 'timeline.json'); }
+// 다음 장면의 전환이 덮는 꼬리 구간까지는 장면 안으로 본다(영상 끝은 넘지 못한다)
+for (const x of t.sfx ?? []) { const s = t.scenes.find((k) => k.id === x.scene); if (!ids.has(x.scene) || x.beat < 0 || x.beat > s.beats + trBeats(t.scenes[t.scenes.indexOf(s) + 1])) add('FAIL', 'sfx-range', `sfx ${x.scene}@${x.beat} 위치 오류`, 'timeline.json'); }
+for (const m of t.music?.mutes ?? []) if (!(Array.isArray(m) && m.length === 2 && m[0] >= 0 && m[1] > m[0] && m[1] <= total(t))) add('FAIL', 'mutes', `music.mutes 구간 오류: ${JSON.stringify(m)} (전역 [시작비트, 끝비트])`, 'timeline.json');
 if (t.music !== null && (t.sfx ?? []).length < t.scenes.length) add('WARN', 'few-sfx', '효과음이 장면 수보다 적다: 주요 움직임과 전환에 소리를 붙인다', 'timeline.json');
 const tsc = spawnSync(process.execPath, [path.join(ROOT, 'node_modules/typescript/bin/tsc'), '--noEmit', '-p', ROOT], {encoding: 'utf8'});
 if (tsc.status !== 0) tsc.stdout.split('\n').filter((l) => l.includes('error')).slice(0, 20).forEach((l) => add('FAIL', 'typescript', l.trim()));

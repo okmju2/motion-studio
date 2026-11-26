@@ -1,7 +1,7 @@
 // 음악·효과음 합성: timeline.json의 music/sfx를 읽어 public/projects/<id>/mix.wav 를 만든다. 저작권 문제 없는 순수 합성음.
 // music.style: pulse | cinematic | minimal   music.file을 주면 그 wav(44.1k/16bit)를 배경으로 쓰고 효과음만 얹는다.
 import fs from 'node:fs'; import path from 'node:path';
-import {ROOT, pid, timeline, starts, total} from './lib.mjs';
+import {ROOT, pid, timeline, starts, total, outDir, loudness} from './lib.mjs';
 const id = pid(); const t = timeline(id); const SR = 44100; const spb = 60 / t.bpm; const st = starts(t);
 const LEN = Math.ceil(total(t) * spb * SR) + SR * 0; const TAU = Math.PI * 2;
 const bus = () => [new Float32Array(LEN), new Float32Array(LEN)];
@@ -71,7 +71,11 @@ if (m && !m.file) {
   for (let i = 0; i < LEN; i++) { const k = m.style === 'pulse' ? 0.3 + 0.7 * kickEnv[i] : 0.65 + 0.35 * kickEnv[i]; mus[0][i] *= k; mus[1][i] *= k; }
 }
 if (m?.file) { const wav = fs.readFileSync(path.join(ROOT, 'public/projects', id, m.file)); let off = 12; let ch = 2; while (off < wav.length) { const tag = wav.toString('ascii', off, off + 4), sz = wav.readUInt32LE(off + 4); if (tag === 'fmt ') { ch = wav.readUInt16LE(off + 10); if (wav.readUInt32LE(off + 12) !== SR || wav.readUInt16LE(off + 22) !== 16) throw new Error('music.file은 44.1kHz 16bit wav여야 합니다'); } if (tag === 'data') { const n = Math.min(LEN, Math.floor(sz / 2 / ch)); for (let i = 0; i < n; i++) for (let c = 0; c < 2; c++) mus[c][i] += wav.readInt16LE(off + 8 + (i * ch + Math.min(c, ch - 1)) * 2) / 32768; break; } off += 8 + sz + (sz & 1); } }
-let n = 0; for (const x of t.sfx ?? []) { const i = t.scenes.findIndex((s) => s.id === x.scene); if (i < 0 || !SFX[x.type]) { console.error(`알 수 없는 sfx: ${x.scene}/${x.type} (가능: ${Object.keys(SFX).join(', ')})`); process.exit(1); } SFX[x.type]((st[i] + x.beat) * spb, x.gain ?? 1, x.pan ?? 0); n++; }
+// 정적: music.mutes [[시작비트, 끝비트], …] 구간에서 음악과 그 잔향 입력만 20ms 경사로 끈다(효과음은 그대로)
+for (const [a, z] of m?.mutes ?? []) { const ramp = 0.02 * SR; for (let i = Math.max(0, Math.round(a * spb * SR - ramp)); i < Math.min(LEN, Math.round(z * spb * SR + ramp)); i++) { const g = 1 - Math.max(0, Math.min(1, (i - a * spb * SR) / ramp + 1, (z * spb * SR - i) / ramp + 1)); for (const b of [mus, send]) { b[0][i] *= g; b[1][i] *= g; } } }
+// 효과음별 원본(마스터 전)을 남긴다. listen이 MP4에서 각 소리가 어느 시각에 나는지 교차상관으로 찾는 기준이다
+const WIN = Math.round(0.12 * SR); const tpl = [];
+let n = 0; for (const x of t.sfx ?? []) { const i = t.scenes.findIndex((s) => s.id === x.scene); if (i < 0 || !SFX[x.type]) { console.error(`알 수 없는 sfx: ${x.scene}/${x.type} (가능: ${Object.keys(SFX).join(', ')})`); process.exit(1); } const at = (st[i] + x.beat) * spb, s0 = Math.round(at * SR); const b0 = [0, 1].map((c) => fx[c].slice(Math.max(0, s0), s0 + WIN)); SFX[x.type](at, x.gain ?? 1, x.pan ?? 0); const w = new Float32Array(WIN); for (let k = 0; k < b0[0].length; k++) w[k] = (fx[0][s0 + k] - b0[0][k] + fx[1][s0 + k] - b0[1][k]) / 2; tpl.push({key: `${x.scene}@${x.beat} ${x.type}`, type: x.type, time: at, s0, w}); n++; }
 // ── 리버브 (Schroeder)
 for (let c = 0; c < 2; c++) {
   const inp = send[c], out = new Float32Array(LEN);
@@ -82,10 +86,14 @@ for (let c = 0; c < 2; c++) {
 // ── 믹스·마스터
 const mg = (m?.gain ?? 1) * (t.narration ? 0.4 : 1); const L = new Float32Array(LEN), Rr = new Float32Array(LEN); const outs = [L, Rr]; let peak = 0;
 for (let c = 0; c < 2; c++) { let hp = 0, px = 0; for (let i = 0; i < LEN; i++) { let v = mus[c][i] * mg + fx[c][i] + send[c][i] * 0.55; hp = 0.9965 * (hp + v - px); px = v; v = Math.tanh(hp * 1.35); const fi = Math.min(1, i / (SR * 0.02)), fo = Math.min(1, (LEN - i) / (SR * 0.7)); outs[c][i] = v * fi * fo ** 1.5; peak = Math.max(peak, Math.abs(outs[c][i])); } }
-const gain = peak ? 0.89 / peak : 1; const buf = Buffer.alloc(44 + LEN * 4);
+// 기본은 피크 0.89(-1dBFS) 정규화. timeline의 lufs(목표 음량)가 있으면 그보다 커지지 않게 낮춘다
+let gain = peak ? 0.89 / peak : 1; const full = loudness(L, Rr) + 20 * Math.log10(gain); if (typeof t.lufs === 'number' && full > t.lufs) gain *= 10 ** ((t.lufs - full) / 20);
+let hot = 0; for (let i = 0; i < LEN; i++) for (let c = 0; c < 2; c++) if (Math.abs(outs[c][i]) > 0.9) hot++; const buf = Buffer.alloc(44 + LEN * 4);
 buf.write('RIFF', 0); buf.writeUInt32LE(36 + LEN * 4, 4); buf.write('WAVEfmt ', 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22); buf.writeUInt32LE(SR, 24); buf.writeUInt32LE(SR * 4, 28); buf.writeUInt16LE(4, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(LEN * 4, 40);
-let rms = 0, clip = 0; for (let i = 0; i < LEN; i++) for (let c = 0; c < 2; c++) { const v = outs[c][i] * gain; rms += v * v; if (Math.abs(v) > 0.985) clip++; buf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + (i * 2 + c) * 2); }
+let rms = 0, clip = 0, top = 0; for (let i = 0; i < LEN; i++) for (let c = 0; c < 2; c++) { const v = outs[c][i] * gain; rms += v * v; top = Math.max(top, Math.abs(v)); if (Math.abs(v) > 0.985) clip++; buf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + (i * 2 + c) * 2); }
 const dir = path.join(ROOT, 'public/projects', id); fs.mkdirSync(dir, {recursive: true}); fs.writeFileSync(path.join(dir, 'mix.wav'), buf);
 const db = 10 * Math.log10(rms / (LEN * 2) + 1e-12);
-console.log(`[audio] mix.wav ${(LEN / SR).toFixed(1)}초 · RMS ${db.toFixed(1)}dB · 피크 -1.0dB · 클리핑 ${clip} · 효과음 ${n}개`);
+console.log(`[audio] mix.wav ${(LEN / SR).toFixed(1)}초 · RMS ${db.toFixed(1)}dB · ${(loudness(L, Rr) + 20 * Math.log10(gain)).toFixed(1)} LUFS · 샘플 피크 ${(20 * Math.log10(top)).toFixed(1)}dBFS · 클리핑 ${clip} · 마스터 포화(tanh 0.9 초과) ${((100 * hot) / (LEN * 2)).toFixed(2)}% · 효과음 ${n}개`);
+const od = outDir(id); const bg = tpl.map(({s0, w}) => { const b = new Float32Array(WIN); for (let k = 0; k < WIN && s0 + k < LEN; k++) b[k] = ((mus[0][s0 + k] + mus[1][s0 + k]) * mg + fx[0][s0 + k] + fx[1][s0 + k]) / 2 - w[k]; return b; });
+const f32 = Buffer.concat([...tpl.map((x) => x.w), ...bg].map((a) => Buffer.from(a.buffer))); fs.writeFileSync(path.join(od, 'sfx-stems.f32'), f32); fs.writeFileSync(path.join(od, 'sfx-stems.json'), JSON.stringify({win: WIN, sr: SR, sfx: tpl.map(({key, type, time, s0}) => ({key, type, time, s0}))}));
 if (db > -11 || db < -26) console.log('  WARN 음량이 권장 범위(-26~-11dB RMS)를 벗어남: music.gain / sfx gain 조정');

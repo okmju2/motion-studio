@@ -1,7 +1,7 @@
 // 완성 mp4의 소리를 되풀어 측정한다: 음량·장면별 레벨·무음·클리핑·스테레오·대역 균형·효과음 싱크 + 스펙트로그램
 // 사용: node scripts/listen.mjs <id>   (귀로 듣는 것을 대신하지는 못한다. 측정값만 낸다)
 import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp'; import {spawnSync} from 'node:child_process';
-import {ROOT, pid, timeline, outDir, starts, total, mediaBinaries} from './lib.mjs';
+import {ROOT, pid, timeline, outDir, starts, total, mediaBinaries, loudness} from './lib.mjs';
 const id = pid(); const t = timeline(id); const O = outDir(id); const st = starts(t); const spb = 60 / t.bpm; const R = []; const add = (l, r, m) => R.push([l, r, m]);
 const mp4 = path.join(O, `${id}.mp4`); if (!fs.existsSync(mp4)) { console.error('먼저 render가 필요합니다'); process.exit(2); }
 const tmp = path.join(O, 'listen.wav');
@@ -15,14 +15,7 @@ const b = fs.readFileSync(tmp); fs.rmSync(tmp); let o = 12; while (b.toString('a
 const off = o + 8; const SR = 44100; const N = Math.floor((b.length - off) / 4); const L = new Float32Array(N), Rr = new Float32Array(N), M = new Float32Array(N);
 for (let i = 0; i < N; i++) { L[i] = b.readInt16LE(off + i * 4) / 32768; Rr[i] = b.readInt16LE(off + i * 4 + 2) / 32768; M[i] = (L[i] + Rr[i]) / 2; }
 const dB = (x) => 20 * Math.log10(x + 1e-9); const rms = (a, s, e) => { let q = 0; for (let i = s; i < e; i++) q += a[i] * a[i]; return Math.sqrt(q / Math.max(1, e - s)); };
-// ITU-R BS.1770 K-가중 통합 음량(LUFS, 게이트 포함). 계수는 48k용이므로 44.1k에 맞춰 다시 계산한다
-const biquad = (x, [b0, b1, b2, a1, a2]) => { const y = new Float32Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; } return y; };
-const shelf = () => { const f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196; const K = Math.tan((Math.PI * f0) / SR), Vh = 10 ** (G / 20), Vb = Vh ** 0.4996667741545416, a0 = 1 + K / Q + K * K; return [(Vh + (Vb * K) / Q + K * K) / a0, (2 * (K * K - Vh)) / a0, (Vh - (Vb * K) / Q + K * K) / a0, (2 * (K * K - 1)) / a0, (1 - K / Q + K * K) / a0]; };
-const hpf = () => { const f0 = 38.13547087602444, Q = 0.5003270373238773; const K = Math.tan((Math.PI * f0) / SR), d = 1 + K / Q + K * K; return [1, -2, 1, (2 * (K * K - 1)) / d, (1 - K / Q + K * K) / d]; };
-const kl = biquad(biquad(L, shelf()), hpf()), kr = biquad(biquad(Rr, shelf()), hpf()); const bl = []; const BS = Math.round(0.4 * SR), HS = Math.round(0.1 * SR);
-for (let s = 0; s + BS <= N; s += HS) bl.push(rms(kl, s, s + BS) ** 2 + rms(kr, s, s + BS) ** 2);
-const lk = (z) => -0.691 + 10 * Math.log10(z + 1e-12); const mean = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
-const g1 = bl.filter((z) => lk(z) > -70); const g2 = g1.filter((z) => lk(z) > lk(mean(g1)) - 10); const lufs = lk(mean(g2));
+const lufs = loudness(L, Rr);
 let peak = 0, clip = 0; for (let i = 0; i < N; i++) { const v = Math.max(Math.abs(L[i]), Math.abs(Rr[i])); peak = Math.max(peak, v); if (v > 0.995) clip++; }
 let sl = 0, sr = 0, slr = 0; for (let i = 0; i < N; i++) { sl += L[i] ** 2; sr += Rr[i] ** 2; slr += L[i] * Rr[i]; } const corr = slr / Math.sqrt(sl * sr + 1e-12);
 const want = total(t) * spb; if (Math.abs(N / SR - want) > 0.15) add('FAIL', 'length', `소리 ${(N / SR).toFixed(2)}초 ≠ 영상 ${want.toFixed(2)}초`);
@@ -36,19 +29,40 @@ const F = 2048, hop = 441; const T = Math.floor((N - F) / hop); const spec = [];
 const band = (lo, hi) => { let e = 0; const a = Math.round((lo * F) / SR), z = Math.round((hi * F) / SR); for (const m of spec) for (let i = a; i < z; i++) e += m[i] ** 2; return e; };
 const B = {저역: band(20, 150), 중저역: band(150, 600), 중역: band(600, 2500), 고역: band(2500, 8000), 초고역: band(8000, 18000)}; const sum = Object.values(B).reduce((x, y) => x + y, 0); const pct = Object.fromEntries(Object.entries(B).map(([k, v]) => [k, (100 * v) / sum]));
 if (pct.저역 > 88) add('WARN', 'boomy', `저역 ${pct.저역.toFixed(0)}%: 휴대폰 스피커에서는 거의 안 들린다`); if (pct.고역 + pct.초고역 < 0.3) add('WARN', 'dull', '고역이 거의 없어 먹먹하다');
-// 싱크: 타격성 효과음 시각 ±60ms 안에 대역별 에너지 상승이 있는가
-const flux = spec.map((m, k) => { if (!k) return 0; let x = 0; for (let i = 3; i < 900; i++) x += Math.max(0, Math.log1p(m[i] * 8) - Math.log1p(spec[k - 1][i] * 8)); return x; });
-const sorted = flux.slice().sort((a, c) => a - c); const med = sorted[Math.floor(T / 2)]; const HIT = ['impact', 'tick', 'pop', 'thud', 'glitch']; let ok = 0, n = 0; const miss = [];
-for (const x of t.sfx ?? []) { if (!HIT.includes(x.type)) continue; const time = (st[t.scenes.findIndex((s) => s.id === x.scene)] + x.beat) * spb; const c = Math.round((time * SR - F / 2) / hop); let best = 0, at = 0; for (let k = c - 6; k <= c + 6; k++) if ((flux[k] ?? 0) > best) { best = flux[k]; at = k; } if (time > N / SR - 0.1 || time < 0.03) continue; n++; if (best > med * 1.8) ok++; else miss.push(`${x.scene}@${x.beat} ${x.type}`); }
-let rp = 0; const RN = 400; for (let j = 0; j < RN; j++) { const c = 20 + Math.floor((((j * 0.618034) % 1)) * (T - 40)); let best = 0; for (let k = c - 6; k <= c + 6; k++) best = Math.max(best, flux[k]); if (best > med * 1.8) rp++; } const chance = rp / RN; // 무작위 시점의 통과율(대조군)
-if (n && ok / n < 0.75) add('FAIL', 'sync', `타격음 ${n}개 중 ${ok}개만 제 위치에서 검출`); if (miss.length) add('WARN', 'masked', `묻힌 타격음: ${miss.slice(0, 8).join(', ')}`);
+// 싱크: audio가 남긴 효과음별 원본 파형을 MP4에서 교차상관으로 찾는다(±120ms, 같은 종류가 가까우면 간격의 45%까지만). 예정 시각 ±10ms면 제 위치.
+// 무작위 시점에 같은 검사를 한 통과율(대조군)과, 원본 대 배경의 첫 60ms 대역별 최대 비(들림)를 함께 낸다. 화면과의 일치는 재지 않는다: 예정 시각이 맞는지는 프레임으로 확인한다.
+const HIT = ['impact', 'tick', 'pop', 'thud', 'glitch']; let ok = 0, n = 0, rp = 0, RN = 0; const miss = [], masked = [];
+const sj = path.join(O, 'sfx-stems.json'), tj = path.join(ROOT, 'src/projects', id, 'timeline.json');
+if ((t.sfx ?? []).some((x) => HIT.includes(x.type))) {
+  if (!fs.existsSync(sj)) { console.error('중단: sfx-stems.json이 없습니다 → node scripts/audio.mjs ' + id + ' 후 다시 render'); process.exit(1); }
+  const J = JSON.parse(fs.readFileSync(sj, 'utf8')); const keys = (t.sfx ?? []).map((x) => x.scene + '@' + x.beat + ' ' + x.type).join('|');
+  if (J.sfx.map((x) => x.key).join('|') !== keys) { console.error('중단: timeline의 sfx가 마지막 audio 이후 바뀌었습니다 → audio·render를 다시 실행하세요'); process.exit(1); }
+  if (fs.statSync(mp4).mtimeMs < fs.statSync(tj).mtimeMs) add('FAIL', 'stale', 'MP4가 timeline.json보다 오래됐다: 다시 render');
+  const fb = fs.readFileSync(path.join(O, 'sfx-stems.f32')); const S = new Float32Array(fb.buffer.slice(fb.byteOffset, fb.byteOffset + fb.length)); const Wn = J.win, cnt = J.sfx.length;
+  const pre = (x) => { const y = new Float32Array(x.length); for (let i = 1; i < x.length; i++) y[i] = x[i] - 0.98 * x[i - 1]; return y; }; const X = pre(M);
+  const find = (w, c, lag) => { let best = -2, at = 0; for (let d = -lag; d <= lag; d++) { let q = 0, e = 1e-9; for (let k = 0; k < Wn; k++) { const v = X[c + d + k] ?? 0; q += v * w[k]; e += v * v; } const v = q / Math.sqrt(e); if (v > best) { best = v; at = d; } } return (at / SR) * 1000; };
+  const bandDb = (w, b) => { const sp = (x) => { const re = new Float64Array(8192), im = new Float64Array(8192); for (let i = 0; i < Math.min(Wn, 0.06 * SR); i++) re[i] = x[i]; fft(re, im); return re.map((v, i) => v * v + im[i] * im[i]); }; const p = sp(w), q = sp(b); let pk = 0; const bands = []; for (let f = 60; f < 12000; f *= 1.414) { let x = 0, y = 0; for (let i = Math.round((f * 8192) / SR); i < Math.round((f * 1.414 * 8192) / SR); i++) { x += p[i]; y += q[i]; } bands.push([x, y]); pk = Math.max(pk, x); } return Math.max(...bands.filter((v) => v[0] > pk * 0.1).map((v) => 10 * Math.log10((v[0] + 1e-9) / (v[1] + 1e-9)))); };
+  const Lag = Math.round(0.12 * SR);
+  J.sfx.forEach((x, i) => {
+    if (!HIT.includes(x.type) || x.s0 + Wn > N) return; const raw = S.slice(i * Wn, i * Wn + Wn); const w = pre(raw); let g = 0; for (const v of w) g += v * v; g = Math.sqrt(g) + 1e-12; for (let k = 0; k < Wn; k++) w[k] /= g;
+    const gap = Math.min(...J.sfx.filter((q, j) => j !== i && q.type === x.type).map((q) => Math.abs(q.s0 - x.s0)), 1e9); const lag = Math.max(Math.round(0.02 * SR), Math.min(Lag, Math.floor(gap * 0.45))); n++;
+    const ms = find(w, x.s0, lag); if (Math.abs(ms) <= 10) ok++; else miss.push(x.key + '(' + ms.toFixed(0) + 'ms)');
+    const db = bandDb(raw, S.slice((cnt + i) * Wn, (cnt + i) * Wn + Wn)); if (db < 0) masked.push(x.key + '(' + db.toFixed(1) + 'dB)');
+    for (let j = 1; j <= 4; j++) { const c = (Math.floor(x.s0 + j * N * 0.137) % Math.max(1, N - 2 * Wn - Lag)) + Lag; if (J.sfx.some((q) => q.type === x.type && Math.abs(q.s0 - c) < Lag * 1.5)) continue; RN++; if (Math.abs(find(w, c, lag)) <= 10) rp++; }
+  });
+}
+const chance = RN ? rp / RN : 0;
+if (n && ok / n < 0.75) add('FAIL', 'sync', `타격음 ${n}개 중 ${ok}개만 예정 시각 ±10ms에서 확인`);
+if (miss.length) add('WARN', 'sync-miss', `예정 시각에서 확인 못 함(어긋났거나 묻힘): ${miss.slice(0, 8).join(", ")}`);
+if (masked.length) add('WARN', 'masked', `모든 주요 대역에서 배경보다 작은 타격음: ${masked.slice(0, 8).join(", ")}`);
+if (chance > 0.3) add('WARN', 'weak-control', `무작위 시점 통과율 ${(chance * 100).toFixed(0)}%: 싱크 수치를 증거로 쓰기 어렵다`);
 const per = t.scenes.map((s, i) => ({id: s.id, e: s.energy ?? 0.5, db: dB(rms(M, Math.round(st[i] * spb * SR), Math.min(N, Math.round((st[i] + s.beats) * spb * SR))))}));
 const hi = per.reduce((a, c) => (c.e > a.e ? c : a)), loud = Math.max(...per.map((p) => p.db)); if (hi.db < loud - 2.5) add('WARN', 'climax', `절정 장면 ${hi.id}(${hi.db.toFixed(1)}dB)이 가장 큰 장면보다 ${(loud - hi.db).toFixed(1)}dB 작다`);
 // 스펙트로그램
 const SW = 1600, SH = 420, px = Buffer.alloc(SW * SH * 3); for (let x = 0; x < SW; x++) { const m = spec[Math.min(T - 1, Math.floor((x / SW) * T))]; for (let y = 0; y < SH; y++) { const f = 30 * (16000 / 30) ** (1 - y / SH); const v = Math.max(0, Math.min(1, (20 * Math.log10(m[Math.min(F / 2 - 1, Math.round((f * F) / SR))] + 1e-6) + 34) / 78)); const k = (y * SW + x) * 3; px[k] = 255 * Math.min(1, v * 1.7); px[k + 1] = 255 * Math.max(0, v * 1.6 - 0.55); px[k + 2] = 255 * Math.max(0.06, Math.sin(v * Math.PI) * 0.5); } }
 const X = (bt) => (bt * spb * SR * SW) / N; const svg = Buffer.from(`<svg width="${SW}" height="${SH}">${t.scenes.map((s, i) => `<line x1="${X(st[i])}" x2="${X(st[i])}" y1="0" y2="${SH}" stroke="#fff" opacity=".6"/><text x="${X(st[i]) + 5}" y="15" fill="#fff" font-size="13" font-family="Consolas">${s.id}</text>`).join('')}</svg>`);
 await sharp(px, {raw: {width: SW, height: SH, channels: 3}}).composite([{input: svg}]).png().toFile(path.join(O, 'spectrogram.png'));
-const fail = R.filter((x) => x[0] === 'FAIL').length; fs.writeFileSync(path.join(O, 'listen.json'), JSON.stringify({id, lufs, peakDb: dB(peak), clip, corr, bands: pct, sync: {ok, n}, scenes: per, issues: R}, null, 1));
+const fail = R.filter((x) => x[0] === 'FAIL').length; fs.writeFileSync(path.join(O, 'listen.json'), JSON.stringify({id, lufs, peakDb: dB(peak), clip, corr, bands: pct, sync: {ok, n, chance, control: RN, miss, masked}, scenes: per, issues: R}, null, 1));
 console.log(`[listen] ${id} · ${(N / SR).toFixed(2)}초 · ${lufs.toFixed(1)} LUFS · 피크 ${dB(peak).toFixed(1)}dBFS · 클리핑 ${clip} · 좌우상관 ${corr.toFixed(2)} · 타격음 싱크 ${ok}/${n} (무작위 대조군 ${(chance * 100).toFixed(0)}%)`);
 console.log('  대역(%):', Object.entries(pct).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(' · ')); console.log('  장면 음량:', per.map((p) => `${p.id} ${p.db.toFixed(1)}`).join(' · '));
 R.forEach((x) => console.log(`  ${x[0]} ${x[1]} — ${x[2]}`)); console.log('  ' + path.join(O, 'spectrogram.png')); process.exit(fail ? 1 : 0);

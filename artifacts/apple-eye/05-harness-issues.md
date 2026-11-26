@@ -1,4 +1,22 @@
-# apple-eye 하네스 결함 기록 (kit·scripts는 수정하지 않음)
+# apple-eye 하네스 결함 기록
+
+## 처리 현황 (2026-11-26, kit·scripts 수정 후 zz-probe와 apple-eye로 확인)
+| # | 상태 | 조치 · 확인 |
+|---|---|---|
+| 1 | 해결(문서) | engine-api: 전환은 앞 장면을 연장하고 총 길이 = beats 합 |
+| 2 | 해결 | Probe가 부모 overflow 잘림 비율을 투명도에 곱함. hold 뒤 mask 등장 글자가 측정에서 빠짐(probe) |
+| 3 | 해결 | check sfx-range가 다음 전환 꼬리까지 허용(probe two@4.5 통과) |
+| 4 | 완화 | 글자 한 자 폭 칸별 대비를 다시 재 `contrast-part` WARN(probe에서 가려진 칸 1.7 검출). FAIL이 아니므로 hold 이미지 확인은 여전히 필요 |
+| 5 | 해결 | 경계 ±2프레임 제외 삭제, 전환 구간만 제외. 컷 직후 1프레임 튐을 pop FAIL로 검출(probe) |
+| 6 | 해결 | `music.mutes` 추가. probe 무음 구간 -41dB(앞뒤 -27/-19dB) |
+| 7 | 해결 | audio 로그에 실측 LUFS·샘플 피크·포화율. `lufs` 목표치 지원(probe -20.0 LUFS) |
+| 8 | 해결 | push 나가는 장면에 bg box-shadow를 둘러 함께 어두워짐(apple-eye still-23.6 가장자리 띠 없음). 장면이 자체 배경색을 칠하면 bg색 띠가 남는다 |
+| 9 | 완화 | 시작 때 이전 산출물 삭제 + 완료 전 종료 시 경고. 127 원인은 미확인 |
+| 10 | 부분 | iris `zoom` 옵션(0이면 확대 없음). 1px 실선은 남음 |
+| 11 | 문서화 | engine-api에 프레임 차로 맞추라고 명시. 코드 변경 없음 |
+| 12 | 해결 | strip이 실제 프레임 수만큼만 뽑고 프레임 번호를 붙임 |
+
+추가: listen 싱크가 효과음 원본 파형 교차상관(±10ms)으로 바뀌었다. apple-eye 18/18, 무작위 대조군 13%.
 
 ## 1. 전환 겹침이 총 길이를 줄이지 않는데 문서는 "겹친다"고만 설명
 - 파일: `engine/src/kit/time.tsx` `totalBeats`·`sceneStart`(27·29행), `engine/src/kit/film.tsx` 105–106행, `engine/scripts/lib.mjs` `total`, `.claude/skills/engine-api/SKILL.md`("앞 장면과 beats만큼 겹친다")

@@ -5,6 +5,9 @@ import {renderStill, renderFrames} from '@remotion/renderer';
 import {ROOT, arg, pid, timeline, outDir, b2f, starts, total, trBeats, build, comp} from './lib.mjs';
 const id = pid(); const t = timeline(id); const O = outDir(id); const st = starts(t); const FR = b2f(total(t), t);
 const log = {logLevel: 'error', chromiumOptions: {gl: 'angle'}};
+// 중간에 죽으면 옛 결과를 새 결과로 오해하지 않도록 검사 시작 때 지운다
+if (!arg('still') && !arg('strip')) for (const f of ['verify.json', ...(arg('stills') ? [] : ['motion.json', 'motion-energy.png', 'contact-sheet.png'])]) fs.rmSync(path.join(O, f), {force: true});
+let done = false; process.on('exit', (c) => { if (!done) console.error(`[verify] 완료 전에 종료됨(코드 ${c}). 결과를 쓰지 말고 다시 실행하세요`); });
 const serveUrl = await build();
 const R = []; const add = (level, rule, msg, where = '') => R.push({level, rule, msg, where});
 
@@ -12,14 +15,14 @@ const R = []; const add = (level, rule, msg, where = '') => R.push({level, rule,
 if (arg('still')) {
   const c = await comp(serveUrl, id); const b = Number(arg('still')); const f = path.join(O, `still-${b}.png`);
   await renderStill({composition: c, serveUrl, frame: Math.min(FR - 1, b2f(b, t)), output: f, inputProps: {qa: false, analysis: false}, ...log});
-  console.log(f); process.exit(0);
+  console.log(f); done = true; process.exit(0);
 }
 // ── 단발: 구간 필름스트립 (전환·등장의 움직임 확인용)
 if (arg('strip')) {
-  const i = process.argv.indexOf('--strip'); const [a, z] = [Number(process.argv[i + 1]), Number(process.argv[i + 2])]; const n = 12;
+  const i = process.argv.indexOf('--strip'); const [a, z] = [Number(process.argv[i + 1]), Number(process.argv[i + 2])]; const span = b2f(z, t) - b2f(a, t); const n = Math.max(2, Math.min(12, span + 1)); const labels = []; // 12프레임보다 짧으면 있는 프레임만
   const c = await comp(serveUrl, id); const cells = [];
-  for (let k = 0; k < n; k++) { const fr = Math.min(FR - 1, Math.round(b2f(a, t) + ((b2f(z, t) - b2f(a, t)) * k) / (n - 1))); const {buffer} = await renderStill({composition: c, serveUrl, frame: fr, scale: 0.33, inputProps: {qa: false, analysis: false}, ...log}); cells.push(buffer); }
-  const f = path.join(O, `strip-${a}-${z}.png`); await sheet(cells, f, t.width > t.height ? 4 : 6); console.log(f); process.exit(0);
+  for (let k = 0; k < n; k++) { const fr = Math.min(FR - 1, Math.round(b2f(a, t) + ((b2f(z, t) - b2f(a, t)) * k) / (n - 1))); const {buffer} = await renderStill({composition: c, serveUrl, frame: fr, scale: 0.33, inputProps: {qa: false, analysis: false}, ...log}); cells.push(buffer); labels.push(`F${fr}`); }
+  const f = path.join(O, `strip-${a}-${z}.png`); await sheet(cells, f, t.width > t.height ? 4 : 6, labels); console.log(f); done = true; process.exit(0);
 }
 
 async function sheet(bufs, file, cols, labels = []) {
@@ -53,7 +56,9 @@ for (let i = 0; i < t.scenes.length; i++) {
       if (x.font < short * 0.022) add('FAIL', 'small-text', `${name} ${x.font.toFixed(0)}px < ${(short * 0.022).toFixed(0)}px`, at);
       const x0 = Math.max(0, Math.floor(x.x)), x1 = Math.min(info.width, Math.ceil(x.x + x.w)), y0 = Math.max(0, Math.floor(x.y)), y1 = Math.min(info.height, Math.ceil(x.y + x.h));
       const L = []; for (let yy = y0; yy < y1; yy += 2) for (let xx = x0; xx < x1; xx += 2) { const k = (yy * info.width + xx) * 3; L.push(0.2126 * lin(data[k]) + 0.7152 * lin(data[k + 1]) + 0.0722 * lin(data[k + 2])); }
-      if (L.length > 50) { L.sort((a, b) => a - b); const hi = L[Math.floor(L.length * 0.97)], lo = L[Math.floor(L.length * 0.03)]; const cr = (hi + 0.05) / (lo + 0.05); const need = x.font >= short * 0.044 ? 3 : 4.5; if (cr < need) add('FAIL', 'contrast', `${name} 대비 ${cr.toFixed(1)} < ${need}`, at); }
+      if (L.length > 50) { L.sort((a, b) => a - b); const hi = L[Math.floor(L.length * 0.97)], lo = L[Math.floor(L.length * 0.03)]; const cr = (hi + 0.05) / (lo + 0.05); const need = x.font >= short * 0.044 ? 3 : 4.5; if (cr < need) add('FAIL', 'contrast', `${name} 대비 ${cr.toFixed(1)} < ${need}`, at);
+        // 일부만 가려진 글자: 글자 한 자 폭의 칸(위·아래 절반)으로 나눠 다시 잰다
+        else { const cols = Math.max(1, Math.min(24, Math.floor((x1 - x0) / Math.max(1, x.font)))); const low = []; for (let r = 0; r < 2; r++) for (let q = 0; q < cols; q++) { const C = []; const ya = y0 + ((y1 - y0) * (r ? 0.5 : 0.12)), yb = y0 + (y1 - y0) * (r ? 0.88 : 0.5); for (let yy = Math.floor(ya); yy < yb; yy += 2) for (let xx = Math.floor(x0 + ((x1 - x0) * q) / cols); xx < x0 + ((x1 - x0) * (q + 1)) / cols; xx += 2) { const k = (yy * info.width + xx) * 3; C.push(0.2126 * lin(data[k]) + 0.7152 * lin(data[k + 1]) + 0.0722 * lin(data[k + 2])); } if (C.length < 50) continue; C.sort((a, b) => a - b); const c2 = (C[Math.floor(C.length * 0.97)] + 0.05) / (C[Math.floor(C.length * 0.03)] + 0.05); if (c2 < need) low.push(`${r ? '아래' : '위'}${q + 1}/${cols} ${c2.toFixed(1)}`); } if (low.length) add('WARN', 'contrast-part', `${name} 일부 구역 대비 부족(${low.join(', ')} < ${need}): 가려졌는지 hold 이미지로 확인`, at); } }
     }
     for (let a = 0; a < vis.length; a++) for (let b = a + 1; b < vis.length; b++) { const p = vis[a], q = vis[b]; const ow = Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x), oh = Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y); if (ow > 4 && oh > Math.min(p.h, q.h) * 0.3) add('FAIL', 'text-overlap', `"${p.text.slice(0, 12)}" ↔ "${q.text.slice(0, 12)}" 겹침`, at); }
     if (new Set(vis.map((x) => Math.round(x.font))).size > 4) add('WARN', 'type-scale', `한 화면 글자 크기 ${new Set(vis.map((x) => Math.round(x.font))).size}종: 4종 이하로`, at);
@@ -71,7 +76,7 @@ if (!arg('stills')) {
   await renderFrames({composition: ca, serveUrl, inputProps: {qa: false, analysis: true}, imageFormat: 'jpeg', jpegQuality: 92, scale, outputDir: null, muted: true, concurrency: 6, ...log, onFrameBuffer: (buf, n) => { frames[n] = buf; }, onStart: () => {}, onFrameUpdate: () => {}});
   const raw = []; for (const f of frames) raw.push(await sharp(f).greyscale().resize(160, null).raw().toBuffer());
   const d = [0]; for (let i = 1; i < FR; i++) { let a = 0; for (let k = 0; k < raw[i].length; k++) a += Math.abs(raw[i][k] - raw[i - 1][k]); d.push(a / raw[i].length); }
-  const tr = t.scenes.map((s, i) => [b2f(st[i], t) - 2, b2f(st[i] + trBeats(s), t) + 2]); const inTr = (f) => tr.some(([a, b]) => f >= a && f <= b);
+  const tr = t.scenes.map((s, i) => [b2f(st[i], t), b2f(st[i] + trBeats(s), t)]); const inTr = (f) => tr.some(([a, b]) => f >= a && f <= b);
   const where = (f) => { const b = (f * t.bpm) / (60 * t.fps); let i = t.scenes.length - 1; while (i > 0 && st[i] > b) i--; return `${t.scenes[i].id}@${(b - st[i]).toFixed(2)}비트`; };
   let run = 0; const limit = Math.round(t.fps * 1.5); const tail = FR - Math.round(t.fps * 2);
   for (let i = 1; i <= FR; i++) { if (i < FR && d[i] < 0.02) run++; else { if (run > limit) add(i - run >= tail ? 'WARN' : 'FAIL', 'frozen', `${(run / t.fps).toFixed(1)}초 동안 정지 화면`, where(i - run)); run = 0; } }
@@ -81,7 +86,8 @@ if (!arg('stills')) {
   const cand = [];
   for (let i = 3; i < FR - 3; i++) { if (inTr(i) || hit(i)) continue; const nb = [d[i - 3], d[i - 2], d[i - 1], d[i + 1], d[i + 2], d[i + 3]].sort((a, b) => a - b); if (d[i] > 2.2 && d[i] > nb[4] * 5 + 0.4) cand.push(i); }
   // 저해상도 래스터 잡음을 거르기 위해 후보만 다시 렌더해 확인한다
-  for (const i of cand.slice(0, 16)) { const [a, b, c2, e] = [await hiRes(i - 2), await hiRes(i - 1), await hiRes(i), await hiRes(i + 1)]; const m = df(b, c2), n = Math.max(df(a, b), df(c2, e)); if (m > 2 && m > n * 3 + 0.4) add('FAIL', 'pop', `한 프레임 만에 화면이 튄다 (변화량 ${m.toFixed(1)}, 주변 ${n.toFixed(1)}). 의도한 타격이면 timeline의 hits에 선언`, where(i)); }
+  for (const i of cand.slice(0, 16)) { const [a, b, c2, e] = [await hiRes(i - 2), await hiRes(i - 1), await hiRes(i), await hiRes(i + 1)]; const m = df(b, c2), n = Math.max(inTr(i - 1) ? 0 : df(a, b), inTr(i + 1) ? 0 : df(c2, e)); // 컷·전환 프레임의 큰 변화는 주변값으로 치지 않는다
+ if (m > 2 && m > n * 3 + 0.4) add('FAIL', 'pop', `한 프레임 만에 화면이 튄다 (변화량 ${m.toFixed(1)}, 주변 ${n.toFixed(1)}). 의도한 타격이면 timeline의 hits에 선언`, where(i)); }
   const black = raw.map((r) => { let s = 0; let m = 0; for (const v of r) s += v; s /= r.length; for (const v of r) m += Math.abs(v - s); return m / r.length; });
   let emp = 0; for (let i = 0; i <= FR; i++) { if (i < FR && black[i] < 0.6) emp++; else { if (emp > t.fps * 0.5) add('FAIL', 'empty', `${(emp / t.fps).toFixed(1)}초 동안 빈 화면`, where(i - emp)); emp = 0; } }
   const first = Math.round(t.fps * 0.7); if (d.slice(1, first).reduce((a, b) => a + b, 0) < 2) add('WARN', 'weak-open', '첫 0.7초에 움직임이 거의 없다: 훅이 약하다', where(0));
@@ -103,4 +109,4 @@ const fail = R.filter((r) => r.level === 'FAIL').length;
 fs.writeFileSync(path.join(O, 'verify.json'), JSON.stringify({id, full: !arg('stills'), when: new Date().toISOString(), fail, warn: R.length - fail, issues: R}, null, 1));
 console.log(`[verify] ${id} · FAIL ${fail} / WARN ${R.length - fail}`); R.forEach((r) => console.log(`  ${r.level} ${r.rule} ${r.where} — ${r.msg}`));
 console.log(`  이미지: ${path.join(O, 'contact-sheet.png')} / ${holdDir} / motion-energy.png`);
-process.exit(fail ? 1 : 0);
+done = true; process.exit(fail ? 1 : 0);

@@ -26,3 +26,15 @@ export const mediaBinaries = () => {
   if (configured) throw new Error('MOTION_STUDIO_BINARIES_DIR must contain ffmpeg, ffprobe and the Remotion compositor.');
   return undefined;
 };
+
+// ITU-R BS.1770 K-가중 통합 음량(LUFS, 게이트 포함). 계수는 48k용이므로 44.1k에 맞춰 다시 계산한다
+const biquad = (x, [b0, b1, b2, a1, a2]) => { const y = new Float32Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; } return y; };
+export const loudness = (L, R, SR = 44100) => {
+  const shelf = (() => { const f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196; const K = Math.tan((Math.PI * f0) / SR), Vh = 10 ** (G / 20), Vb = Vh ** 0.4996667741545416, a0 = 1 + K / Q + K * K; return [(Vh + (Vb * K) / Q + K * K) / a0, (2 * (K * K - Vh)) / a0, (Vh - (Vb * K) / Q + K * K) / a0, (2 * (K * K - 1)) / a0, (1 - K / Q + K * K) / a0]; })();
+  const hpf = (() => { const f0 = 38.13547087602444, Q = 0.5003270373238773; const K = Math.tan((Math.PI * f0) / SR), d = 1 + K / Q + K * K; return [1, -2, 1, (2 * (K * K - 1)) / d, (1 - K / Q + K * K) / d]; })();
+  const kl = biquad(biquad(L, shelf), hpf), kr = biquad(biquad(R, shelf), hpf); const bl = []; const BS = Math.round(0.4 * SR), HS = Math.round(0.1 * SR);
+  const ms = (a, s, e) => { let q = 0; for (let i = s; i < e; i++) q += a[i] * a[i]; return q / Math.max(1, e - s); };
+  for (let s = 0; s + BS <= L.length; s += HS) bl.push(ms(kl, s, s + BS) + ms(kr, s, s + BS));
+  const lk = (z) => -0.691 + 10 * Math.log10(z + 1e-12); const mean = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+  const g1 = bl.filter((z) => lk(z) > -70); const g2 = g1.filter((z) => lk(z) > lk(mean(g1)) - 10); return lk(mean(g2));
+};

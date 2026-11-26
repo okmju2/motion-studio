@@ -41,11 +41,14 @@ src/projects/<id>/
  "narration":null,
  "sfx":[{"scene":"hook","beat":0,"type":"impact","gain":0.8,"pan":0}]}
 ```
-- `in`은 그 장면이 **들어올 때**의 전환이며 앞 장면과 `beats`만큼 겹친다. 장면 시계는 전환 시작에서 0이므로 첫 글자 `at`은 전환 길이의 절반 이후로 준다.
-- 전환: `cut` / `iris(x,y)` / `push(dir)` / `wipe(dir,color)` / `shutter(color)` / `zoom` / `fade`.
+- `in`은 그 장면이 **들어올 때**의 전환이다. 전환은 앞 장면의 `beats` **끝에서 시작해** 앞 장면을 `beats`만큼 **연장**한다(앞 장면의 꼬리). **총 길이 = 장면 `beats`의 합**이며 전환 길이를 빼지 않는다. 앞 장면 컴포넌트는 `beats + 다음 전환 beats`까지 그려야 한다. 장면 시계는 전환 시작에서 0이므로 첫 글자 `at`은 전환 길이의 절반 이후로 준다.
+- 전환: `cut` / `iris(x,y,zoom)` / `push(dir)` / `wipe(dir,color)` / `shutter(color)` / `zoom` / `fade`. iris의 `zoom`(기본 0.07)은 나가는 장면이 커지는 정도이며, 앞뒤 그림을 이어 붙일 때 0으로 둔다.
+- 장면 경계는 프레임으로 반올림된다. 두 장면의 그림을 이어 붙일 때는 비트가 아니라 프레임 차로 맞춘다.
 - `hold`는 장면 내 비트. 전환 구간 밖, 글자가 다 자리 잡은 시점.
 - `hits`: 타자·타격처럼 **의도한** 순간 변화의 비트. 튐(pop) 검사에서 빠진다. 결함을 덮는 데 쓰지 않는다(영상당 12개 이하).
-- sfx: `impact whoosh swish riser tick pop shimmer glitch thud reverse`. riser·reverse는 **끝나는 시점**이 beat다.
+- sfx: `impact whoosh swish riser tick pop shimmer glitch thud reverse`. riser·reverse는 **끝나는 시점**이 beat다. `beat`는 0 ~ `beats + 다음 장면 전환 beats`(꼬리 포함).
+- `music.mutes`: `[[시작, 끝], …]` **전역** 비트 구간에서 음악(과 그 잔향 입력)을 20ms 경사로 끈다. 효과음은 남는다. 장면 안의 정적은 energy가 아니라 이것으로 만든다.
+- `lufs`(최상위, 선택): 목표 통합 음량. 피크 -1dBFS 정규화 결과가 이보다 크면 낮춘다. 쇼츠·SNS는 -14, 조용한 납품은 -16~-20.
 - `music.file`: `public/projects/<id>/`의 44.1kHz 16bit wav. `narration.file`: 같은 폴더의 wav/mp3.
 
 ## 키트

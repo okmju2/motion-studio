@@ -3,7 +3,9 @@ import {useCurrentFrame, useVideoConfig, interpolate} from 'remotion';
 import {ease, type EaseName} from './ease';
 
 export type TransitionType = 'cut' | 'iris' | 'push' | 'wipe' | 'shutter' | 'zoom' | 'fade';
-export type Transition = {type: TransitionType; beats?: number; dir?: 'left' | 'right' | 'up' | 'down'; x?: number; y?: number; color?: string};
+export type Transition = {type: TransitionType; beats?: number; dir?: 'left' | 'right' | 'up' | 'down'; x?: number; y?: number; color?: string;
+  /** iris에서 나가는 장면이 커지는 정도(기본 0.07). 앞뒤 장면의 그림을 이어 붙일 때 0 */
+  zoom?: number};
 export type SceneSpec = {
   id: string;
   beats: number;
@@ -20,7 +22,9 @@ export type Timeline = {
   id: string; title: string; fps: number; width: number; height: number; bpm: number;
   safe?: {x: number; y: number};
   scenes: SceneSpec[];
-  music?: {style: string; root: string; mode: string; progression: number[]; gain?: number; file?: string} | null;
+  music?: {style: string; root: string; mode: string; progression: number[]; gain?: number; file?: string; /** 음악을 끄는 전역 비트 구간 */ mutes?: number[][]} | null;
+  /** 목표 음량(LUFS). 이보다 크면 낮춘다 */
+  lufs?: number;
   narration?: {file: string; gain?: number} | null;
   sfx?: {scene: string; beat: number; type: string; gain?: number; pan?: number}[];
 };
