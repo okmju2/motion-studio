@@ -14,8 +14,12 @@ export const b2f = (b, t) => Math.round((b * 60 * t.fps) / t.bpm);
 export const starts = (t) => { let a = 0; return t.scenes.map((s) => { const x = a; a += s.beats; return x; }); };
 export const total = (t) => t.scenes.reduce((a, s) => a + s.beats, 0);
 export const trBeats = (s) => (s?.in && s.in.type !== 'cut' ? s.in.beats ?? 1 : 0);
-export const build = () => bundle({entryPoint: path.join(ROOT, 'src/index.ts'), publicDir: path.join(ROOT, 'public'), outDir: path.join(ROOT, 'out/.bundle')}); // 임시 폴더에 번들이 쌓이지 않게 한 곳을 재사용
-export const comp = (serveUrl, id, inputProps) => selectComposition({serveUrl, id, inputProps: {qa: false, analysis: false, ...inputProps}, logLevel: 'error'});
+// 소스·public·설정이 마지막 번들 이후 그대로면 번들을 다시 만들지 않는다(명령마다 3~4초 절약). 바뀐 파일이 하나라도 있으면 다시 만든다
+const newest = () => { let m = 0, n = 0; const walk = (d) => { if (!fs.existsSync(d)) return; for (const e of fs.readdirSync(d, {withFileTypes: true})) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else { m = Math.max(m, fs.statSync(f).mtimeMs); n++; } } }; walk(path.join(ROOT, 'src')); walk(path.join(ROOT, 'public')); for (const f of ['package.json', 'remotion.config.ts', 'tsconfig.json']) if (fs.existsSync(path.join(ROOT, f))) m = Math.max(m, fs.statSync(path.join(ROOT, f)).mtimeMs); return m + ':' + n; };
+export const build = async () => { const out = path.join(ROOT, 'out/.bundle'), stamp = path.join(out, '.stamp'), key = newest();
+  if (fs.existsSync(path.join(out, 'index.html')) && fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === key) return out;
+  const r = await bundle({entryPoint: path.join(ROOT, 'src/index.ts'), publicDir: path.join(ROOT, 'public'), outDir: out}); fs.writeFileSync(stamp, key); return r; }; // 임시 폴더에 번들이 쌓이지 않게 한 곳을 재사용
+export const comp = (serveUrl, id, inputProps, extra = {}) => selectComposition({serveUrl, id, inputProps: {qa: false, analysis: false, ...inputProps}, logLevel: 'error', ...extra});
 
 export const mediaBinaries = () => {
   const local = path.join(ROOT, '.tools', 'remotion-binaries');

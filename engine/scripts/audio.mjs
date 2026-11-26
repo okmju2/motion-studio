@@ -85,7 +85,7 @@ for (let c = 0; c < 2; c++) {
 }
 // ── 믹스·마스터
 const mg = (m?.gain ?? 1) * (t.narration ? 0.4 : 1); const L = new Float32Array(LEN), Rr = new Float32Array(LEN); const outs = [L, Rr]; let peak = 0;
-for (let c = 0; c < 2; c++) { let hp = 0, px = 0; for (let i = 0; i < LEN; i++) { let v = mus[c][i] * mg + fx[c][i] + send[c][i] * 0.55; hp = 0.9965 * (hp + v - px); px = v; v = Math.tanh(hp * 1.35); const fi = Math.min(1, i / (SR * 0.02)), fo = Math.min(1, (LEN - i) / (SR * 0.7)); outs[c][i] = v * fi * fo ** 1.5; peak = Math.max(peak, Math.abs(outs[c][i])); } }
+for (let c = 0; c < 2; c++) { let hp = 0, px = 0; for (let i = 0; i < LEN; i++) { let v = mus[c][i] * mg + fx[c][i] + send[c][i] * 0.55; hp = 0.9965 * (hp + v - px); px = v; v = Math.tanh(hp * 1.35); const fi = Math.min(1, i / (SR * 0.003)), fo = Math.min(1, (LEN - i) / (SR * 0.7)); outs[c][i] = v * fi * fo ** 1.5; peak = Math.max(peak, Math.abs(outs[c][i])); } }
 // 기본은 피크 0.89(-1dBFS) 정규화. timeline의 lufs(목표 음량)가 있으면 그보다 커지지 않게 낮춘다
 let gain = peak ? 0.89 / peak : 1; const full = loudness(L, Rr) + 20 * Math.log10(gain); if (typeof t.lufs === 'number' && full > t.lufs) gain *= 10 ** ((t.lufs - full) / 20);
 let hot = 0; for (let i = 0; i < LEN; i++) for (let c = 0; c < 2; c++) if (Math.abs(outs[c][i]) > 0.9) hot++; const buf = Buffer.alloc(44 + LEN * 4);

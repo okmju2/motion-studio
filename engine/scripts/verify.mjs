@@ -1,10 +1,13 @@
 // 렌더 검수: 정지 프레임(레이아웃·대비·가독) + 전 구간 움직임 분석 + 비평용 이미지 생성
 // 사용: node scripts/verify.mjs <id> [--stills] [--strip 시작비트 끝비트] [--still 비트]
 import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp';
-import {renderStill, renderFrames} from '@remotion/renderer';
+import {renderStill, renderFrames, openBrowser} from '@remotion/renderer';
 import {ROOT, arg, pid, timeline, outDir, b2f, starts, total, trBeats, build, comp} from './lib.mjs';
 const id = pid(); const t = timeline(id); const O = outDir(id); const st = starts(t); const FR = b2f(total(t), t);
-const log = {logLevel: 'error', chromiumOptions: {gl: 'angle'}};
+// 브라우저 하나를 열어 모든 렌더가 같이 쓴다(렌더마다 새로 띄우면 그 시간이 대부분이다)
+const browser = await openBrowser('chrome', {chromiumOptions: {gl: 'angle'}, logLevel: 'error'});
+const log = {logLevel: 'error', chromiumOptions: {gl: 'angle'}, puppeteerInstance: browser};
+const finish = async (code) => { done = true; await browser.close({silent: true}).catch(() => {}); process.exit(code); };
 // 중간에 죽으면 옛 결과를 새 결과로 오해하지 않도록 검사 시작 때 지운다
 if (!arg('still') && !arg('strip')) for (const f of ['verify.json', ...(arg('stills') ? [] : ['motion.json', 'motion-energy.png', 'contact-sheet.png'])]) fs.rmSync(path.join(O, f), {force: true});
 let done = false; process.on('exit', (c) => { if (!done) console.error(`[verify] 완료 전에 종료됨(코드 ${c}). 결과를 쓰지 말고 다시 실행하세요`); });
@@ -13,16 +16,16 @@ const R = []; const add = (level, rule, msg, where = '') => R.push({level, rule,
 
 // ── 단발: 특정 비트 한 장 (작업 중 확인용)
 if (arg('still')) {
-  const c = await comp(serveUrl, id); const b = Number(arg('still')); const f = path.join(O, `still-${b}.png`);
+  const c = await comp(serveUrl, id, {}, {puppeteerInstance: browser}); const b = Number(arg('still')); const f = path.join(O, `still-${b}.png`);
   await renderStill({composition: c, serveUrl, frame: Math.min(FR - 1, b2f(b, t)), output: f, inputProps: {qa: false, analysis: false}, ...log});
-  console.log(f); done = true; process.exit(0);
+  console.log(f); await finish(0);
 }
 // ── 단발: 구간 필름스트립 (전환·등장의 움직임 확인용)
 if (arg('strip')) {
   const i = process.argv.indexOf('--strip'); const [a, z] = [Number(process.argv[i + 1]), Number(process.argv[i + 2])]; const span = b2f(z, t) - b2f(a, t); const n = Math.max(2, Math.min(12, span + 1)); const labels = []; // 12프레임보다 짧으면 있는 프레임만
-  const c = await comp(serveUrl, id); const cells = [];
+  const c = await comp(serveUrl, id, {}, {puppeteerInstance: browser}); const cells = [];
   for (let k = 0; k < n; k++) { const fr = Math.min(FR - 1, Math.round(b2f(a, t) + ((b2f(z, t) - b2f(a, t)) * k) / (n - 1))); const {buffer} = await renderStill({composition: c, serveUrl, frame: fr, scale: 0.33, inputProps: {qa: false, analysis: false}, ...log}); cells.push(buffer); labels.push(`F${fr}`); }
-  const f = path.join(O, `strip-${a}-${z}.png`); await sheet(cells, f, t.width > t.height ? 4 : 6, labels); console.log(f); done = true; process.exit(0);
+  const f = path.join(O, `strip-${a}-${z}.png`); await sheet(cells, f, t.width > t.height ? 4 : 6, labels); console.log(f); await finish(0);
 }
 
 async function sheet(bufs, file, cols, labels = []) {
@@ -33,16 +36,22 @@ async function sheet(bufs, file, cols, labels = []) {
 
 // ── 1) 정지 프레임 레이아웃 검사
 const safe = t.safe ?? {x: 0.05, y: 0.06};
-const cq = await comp(serveUrl, id, {qa: true, analysis: false});
+const cq = await comp(serveUrl, id, {qa: true, analysis: false}, {puppeteerInstance: browser});
 // 컴포넌트는 selectComposition 때의 props를 받으므로 글자 없는 그림용 구성을 따로 고른다
-const cg = await comp(serveUrl, id, {qa: false, analysis: false, noText: true}); const co = await comp(serveUrl, id, {qa: false, analysis: false, textOnly: true});
+const cg = await comp(serveUrl, id, {qa: false, analysis: false, noText: true}, {puppeteerInstance: browser}); const co = await comp(serveUrl, id, {qa: false, analysis: false, textOnly: true}, {puppeteerInstance: browser});
 const holdDir = path.join(O, 'holds'); fs.rmSync(holdDir, {recursive: true, force: true}); fs.mkdirSync(holdDir, {recursive: true});
 const short = Math.min(t.width, t.height);
+// 모든 hold의 세 그림(검수용·글자 투명·글자만)을 먼저 함께 그린다. 같은 브라우저에서 hold 3개(탭 9개)씩 동시에
+const shot = async (i, h) => { const s = t.scenes[i]; const frame = Math.min(FR - 1, b2f(st[i] + h, t)); const file = path.join(holdDir, `${String(i + 1).padStart(2, '0')}-${s.id}-${h}.png`); let probe = null;
+  const [, g, o] = await Promise.all([renderStill({composition: cq, serveUrl, frame, output: file, inputProps: {qa: true, analysis: false}, ...log, onBrowserLog: (l) => { if (l.text.startsWith('QA_PROBE ')) { const p = JSON.parse(l.text.slice(9)); if (p.frame === frame) probe = p; } }}),
+    renderStill({composition: cg, serveUrl, frame, inputProps: {qa: false, analysis: false, noText: true}, ...log}), renderStill({composition: co, serveUrl, frame, inputProps: {qa: false, analysis: false, textOnly: true}, ...log})]);
+  return {file, probe, gb: g.buffer, ob: o.buffer}; };
+const jobs = t.scenes.flatMap((s, i) => (s.hold ?? [s.beats * 0.7]).map((h) => [i, h])); const shots = new Map(); let next = 0;
+await Promise.all(Array.from({length: 3}, async () => { while (next < jobs.length) { const [i, h] = jobs[next++]; shots.set(i + '|' + h, await shot(i, h)); } }));
 for (let i = 0; i < t.scenes.length; i++) {
   const s = t.scenes[i]; let chars = 0; const seen = new Set();
   for (const h of s.hold ?? [s.beats * 0.7]) {
-    const frame = Math.min(FR - 1, b2f(st[i] + h, t)); let probe = null; const file = path.join(holdDir, `${String(i + 1).padStart(2, '0')}-${s.id}-${h}.png`);
-    await renderStill({composition: cq, serveUrl, frame, output: file, inputProps: {qa: true, analysis: false}, ...log, onBrowserLog: (l) => { if (l.text.startsWith('QA_PROBE ')) { const p = JSON.parse(l.text.slice(9)); if (p.frame === frame) probe = p; } }});
+    const {file, probe, gb, ob} = shots.get(i + '|' + h);
     const at = `${s.id}@${h}`;
     if (!probe) { add('FAIL', 'probe', '검수 탐침 응답 없음', at); continue; }
     if (!probe.fontOk) add('FAIL', 'font', 'Pretendard 글꼴이 로드되지 않았다', at);
@@ -50,8 +59,8 @@ for (let i = 0; i < t.scenes.length; i++) {
     const vis = probe.texts.filter((x) => x.opacity > 0.25 && x.w > 1 && x.text.trim() && x.x < t.width && x.x + x.w > 0 && x.y < t.height && x.y + x.h > 0);
     const {data, info} = await sharp(file).removeAlpha().raw().toBuffer({resolveWithObject: true});
     // 같은 프레임을 글자 획만 투명하게 다시 그린다. 두 그림이 다른 픽셀 = 실제로 보이는 획, 글자 없는 그림 = 획 바로 뒤 배경
-    const {buffer: gb} = await renderStill({composition: cg, serveUrl, frame, inputProps: {qa: false, analysis: false, noText: true}, ...log}); const ghost = await sharp(gb).removeAlpha().raw().toBuffer();
-    const {buffer: ob} = await renderStill({composition: co, serveUrl, frame, inputProps: {qa: false, analysis: false, textOnly: true}, ...log}); const only = await sharp(ob).flatten({background: '#fff'}).removeAlpha().raw().toBuffer();
+    const ghost = await sharp(gb).removeAlpha().raw().toBuffer();
+    const only = await sharp(ob).flatten({background: '#fff'}).removeAlpha().raw().toBuffer();
     const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
     for (const x of vis) {
       const name = `"${x.text.slice(0, 18)}"`;
@@ -88,7 +97,7 @@ console.log('[verify] 정지 프레임 검사 완료');
 // ── 2) 움직임 분석 (그레인·앰비언트를 끈 저해상도 전 프레임)
 if (!arg('stills')) {
   const scale = Math.max(0.1, 240 / Math.min(t.width, t.height)); const D = path.join(O, 'low'); fs.rmSync(D, {recursive: true, force: true}); fs.mkdirSync(D, {recursive: true});
-  const ca = await comp(serveUrl, id, {qa: false, analysis: true}); const frames = new Array(FR);
+  const ca = await comp(serveUrl, id, {qa: false, analysis: true}, {puppeteerInstance: browser}); const frames = new Array(FR);
   await renderFrames({composition: ca, serveUrl, inputProps: {qa: false, analysis: true}, imageFormat: 'jpeg', jpegQuality: 92, scale, outputDir: null, muted: true, concurrency: 6, ...log, onFrameBuffer: (buf, n) => { frames[n] = buf; }, onStart: () => {}, onFrameUpdate: () => {}});
   const raw = []; for (const f of frames) raw.push(await sharp(f).greyscale().resize(160, null).raw().toBuffer());
   const d = [0]; for (let i = 1; i < FR; i++) { let a = 0; for (let k = 0; k < raw[i].length; k++) a += Math.abs(raw[i][k] - raw[i - 1][k]); d.push(a / raw[i].length); }
@@ -125,4 +134,4 @@ const fail = R.filter((r) => r.level === 'FAIL').length;
 fs.writeFileSync(path.join(O, 'verify.json'), JSON.stringify({id, full: !arg('stills'), when: new Date().toISOString(), fail, warn: R.length - fail, issues: R}, null, 1));
 console.log(`[verify] ${id} · FAIL ${fail} / WARN ${R.length - fail}`); R.forEach((r) => console.log(`  ${r.level} ${r.rule} ${r.where} — ${r.msg}`));
 console.log(`  이미지: ${path.join(O, 'contact-sheet.png')} / ${holdDir} / motion-energy.png`);
-done = true; process.exit(fail ? 1 : 0);
+await finish(fail ? 1 : 0);
