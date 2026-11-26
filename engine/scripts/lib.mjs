@@ -9,6 +9,8 @@ export const pid = () => {
   return id;
 };
 export const timeline = (id) => JSON.parse(fs.readFileSync(path.join(ROOT, 'src/projects', id, 'timeline.json'), 'utf8'));
+/** 완성 영상(납품물) 폴더: 작업 파일(out/)과 분리된 motion-studio/결과물/<id>/ */
+export const deliverDir = (id) => { const d = path.join(ROOT, '..', '결과물', id); fs.mkdirSync(d, {recursive: true}); return d; };
 export const outDir = (id) => { const d = path.join(ROOT, 'out', id); fs.mkdirSync(d, {recursive: true}); return d; };
 export const b2f = (b, t) => Math.round((b * 60 * t.fps) / t.bpm);
 export const starts = (t) => { let a = 0; return t.scenes.map((s) => { const x = a; a += s.beats; return x; }); };

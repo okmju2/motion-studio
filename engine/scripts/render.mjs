@@ -1,6 +1,6 @@
 // 최종 렌더. 검수(check·verify)가 FAIL 0일 때만 진행한다. 사용: node scripts/render.mjs <id> [--draft] [--force]
 import {execFileSync} from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import {renderMedia} from '@remotion/renderer';
-import {ROOT, arg, pid, timeline, outDir, build, comp, mediaBinaries} from './lib.mjs';
+import {ROOT, arg, pid, timeline, outDir, deliverDir, build, comp, mediaBinaries} from './lib.mjs';
 const id = pid(); const t = timeline(id); const O = outDir(id); const draft = !!arg('draft');
 if (!draft && !arg('force')) {
   const newest = (d) => Math.max(...fs.readdirSync(d, {recursive: true}).map((f) => fs.statSync(path.join(d, f)).mtimeMs));
@@ -16,7 +16,7 @@ if (!draft && !arg('force')) {
 }
 if (t.music !== null && !fs.existsSync(path.join(ROOT, 'public/projects', id, 'mix.wav'))) { console.error(`중단: 소리가 없습니다 → node scripts/audio.mjs ${id}`); process.exit(1); }
 const binariesDirectory = mediaBinaries();
-const serveUrl = await build(); const c = await comp(serveUrl, id); const file = path.join(O, draft ? `${id}-draft.mp4` : `${id}.mp4`); const t0 = Date.now(); let last = -1;
+const serveUrl = await build(); const c = await comp(serveUrl, id); const file = draft ? path.join(O, `${id}-draft.mp4`) : path.join(deliverDir(id), `${id}.mp4`); // 최종본만 결과물 폴더로 const t0 = Date.now(); let last = -1;
 const intermediate = binariesDirectory ? path.join(O, path.basename(file, '.mp4') + '-encoding.mkv') : file;
 try {
   await renderMedia({binariesDirectory, composition: c, serveUrl, codec: binariesDirectory ? 'h264-mkv' : 'h264', outputLocation: intermediate, inputProps: {qa: false, analysis: false}, crf: draft ? 26 : 18, ...(draft ? {} : {encodingMaxRate: '16M', encodingBufferSize: '32M'}), x264Preset: draft ? 'veryfast' : 'slow', pixelFormat: 'yuv420p', colorSpace: 'bt709', imageFormat: 'jpeg', jpegQuality: draft ? 80 : 97, scale: draft ? 0.5 : 1, audioCodec: binariesDirectory ? 'pcm-16' : 'aac', audioBitrate: '256k', concurrency: 6, logLevel: 'error', chromiumOptions: {gl: 'angle'}, onProgress: ({progress}) => { const p = Math.floor(progress * 10); if (p !== last) { last = p; console.log(`  ${p * 10}%`); } }});

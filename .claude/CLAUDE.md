@@ -16,7 +16,7 @@
 - 에이전트 `.claude/agents/` · 스킬 `.claude/skills/`
 - 렌더 엔진 `engine/` (장면 코드는 `engine/src/projects/<id>/`)
 - 기획·검수 기록 `artifacts/<id>/`
-- 완성 영상 `engine/out/<id>/<id>.mp4`
+- 완성 영상 `결과물/<id>/<id>.mp4` (작업 파일 `engine/out/<id>/`와 분리)
 
 ## 자연어 라우팅
 

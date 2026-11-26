@@ -1,0 +1,311 @@
+{
+  "id": "ai-label",
+  "title": "필름 띠가 AI 서비스 출구를 지날 때 표시가 붙고, 딥페이크는 전 구간 붉은 줄, 그 밖은 숨은 점 표시로 바뀌는 39초 AI 기본법 설명 영상",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "bpm": 96,
+  "safe": {
+    "x": 0.05,
+    "y": 0.06
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "beats": 5,
+      "energy": 0.5,
+      "hold": [
+        3.8
+      ]
+    },
+    {
+      "id": "law",
+      "beats": 8,
+      "energy": 0.4,
+      "hold": [
+        5.8,
+        7.6
+      ],
+      "in": {
+        "type": "push",
+        "beats": 1,
+        "dir": "left"
+      }
+    },
+    {
+      "id": "who",
+      "beats": 13,
+      "energy": 0.6,
+      "hold": [
+        5,
+        12.2
+      ],
+      "in": {
+        "type": "cut"
+      }
+    },
+    {
+      "id": "deep",
+      "beats": 10,
+      "energy": 1,
+      "hold": [
+        4.8,
+        8.6
+      ],
+      "in": {
+        "type": "cut"
+      }
+    },
+    {
+      "id": "other",
+      "beats": 10,
+      "energy": 0.45,
+      "hold": [
+        6.5,
+        8.4
+      ],
+      "in": {
+        "type": "wipe",
+        "beats": 1,
+        "dir": "right",
+        "color": "accent2"
+      }
+    },
+    {
+      "id": "grace",
+      "beats": 9,
+      "energy": 0.3,
+      "hold": [
+        4.6,
+        8.2
+      ],
+      "in": {
+        "type": "cut"
+      }
+    },
+    {
+      "id": "end",
+      "beats": 13,
+      "energy": 0.5,
+      "hold": [
+        5.6,
+        12.4
+      ],
+      "in": {
+        "type": "zoom",
+        "beats": 1
+      }
+    }
+  ],
+  "music": {
+    "style": "minimal",
+    "root": "D",
+    "mode": "dorian",
+    "progression": [
+      0,
+      3,
+      5,
+      4
+    ],
+    "gain": 0.8,
+    "mutes": [
+      [
+        26.9,
+        27.4
+      ]
+    ]
+  },
+  "narration": null,
+  "sfx": [
+    {
+      "scene": "hook",
+      "beat": 0.15,
+      "type": "whoosh",
+      "gain": 0.45,
+      "pan": 0.3
+    },
+    {
+      "scene": "hook",
+      "beat": 1.4,
+      "type": "tick",
+      "gain": 0.8,
+      "pan": 0
+    },
+    {
+      "scene": "law",
+      "beat": 0.5,
+      "type": "swish",
+      "gain": 0.45,
+      "pan": 0.4
+    },
+    {
+      "scene": "law",
+      "beat": 1,
+      "type": "tick",
+      "gain": 0.6,
+      "pan": 0.3
+    },
+    {
+      "scene": "law",
+      "beat": 3.2,
+      "type": "impact",
+      "gain": 0.6,
+      "pan": -0.4
+    },
+    {
+      "scene": "who",
+      "beat": 2.75,
+      "type": "tick",
+      "gain": 0.7,
+      "pan": -0.4
+    },
+    {
+      "scene": "who",
+      "beat": 5.48,
+      "type": "pop",
+      "gain": 0.55,
+      "pan": -0.4
+    },
+    {
+      "scene": "who",
+      "beat": 8.2,
+      "type": "tick",
+      "gain": 0.7,
+      "pan": -0.4
+    },
+    {
+      "scene": "who",
+      "beat": 10.93,
+      "type": "pop",
+      "gain": 0.55,
+      "pan": -0.4
+    },
+    {
+      "scene": "deep",
+      "beat": 0,
+      "type": "thud",
+      "gain": 0.6,
+      "pan": 0
+    },
+    {
+      "scene": "deep",
+      "beat": 0.55,
+      "type": "pop",
+      "gain": 0.6,
+      "pan": -0.6
+    },
+    {
+      "scene": "deep",
+      "beat": 1.4,
+      "type": "riser",
+      "gain": 0.5,
+      "pan": 0
+    },
+    {
+      "scene": "deep",
+      "beat": 1.4,
+      "type": "impact",
+      "gain": 1,
+      "pan": 0
+    },
+    {
+      "scene": "deep",
+      "beat": 3,
+      "type": "swish",
+      "gain": 0.35,
+      "pan": -0.6
+    },
+    {
+      "scene": "other",
+      "beat": 0.5,
+      "type": "swish",
+      "gain": 0.5,
+      "pan": -0.3
+    },
+    {
+      "scene": "other",
+      "beat": 1.1,
+      "type": "pop",
+      "gain": 0.6,
+      "pan": 0.6
+    },
+    {
+      "scene": "other",
+      "beat": 2.9,
+      "type": "glitch",
+      "gain": 0.35,
+      "pan": 0.6
+    },
+    {
+      "scene": "other",
+      "beat": 5.5,
+      "type": "tick",
+      "gain": 0.6,
+      "pan": 0.5
+    },
+    {
+      "scene": "other",
+      "beat": 8.9,
+      "type": "swish",
+      "gain": 0.3,
+      "pan": 0.5
+    },
+    {
+      "scene": "grace",
+      "beat": 0.25,
+      "type": "thud",
+      "gain": 0.6,
+      "pan": -0.2
+    },
+    {
+      "scene": "grace",
+      "beat": 3,
+      "type": "tick",
+      "gain": 0.6,
+      "pan": -0.1
+    },
+    {
+      "scene": "grace",
+      "beat": 5.8,
+      "type": "pop",
+      "gain": 0.45,
+      "pan": 0.3
+    },
+    {
+      "scene": "end",
+      "beat": 0.5,
+      "type": "whoosh",
+      "gain": 0.45,
+      "pan": 0
+    },
+    {
+      "scene": "end",
+      "beat": 1.2,
+      "type": "pop",
+      "gain": 0.55,
+      "pan": -0.5
+    },
+    {
+      "scene": "end",
+      "beat": 2.1,
+      "type": "swish",
+      "gain": 0.45,
+      "pan": 0
+    },
+    {
+      "scene": "end",
+      "beat": 3.45,
+      "type": "shimmer",
+      "gain": 0.45,
+      "pan": 0.5
+    },
+    {
+      "scene": "end",
+      "beat": 4.4,
+      "type": "thud",
+      "gain": 0.45,
+      "pan": 0
+    }
+  ],
+  "lufs": -14
+}

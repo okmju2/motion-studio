@@ -19,7 +19,7 @@ description: motion-studio 렌더 엔진의 키트 컴포넌트, timeline.json �
 | `node scripts/verify.mjs <id>` | 전체 검사 + 비평용 이미지 |
 | `node scripts/audio.mjs <id>` | 음악·효과음 합성 → mix.wav |
 | `node scripts/render.mjs <id> --draft` | 절반 해상도 미리보기 mp4 |
-| `node scripts/render.mjs <id>` | 최종 mp4 (검수 통과 필수) |
+| `node scripts/render.mjs <id>` | 최종 mp4 → `결과물/<id>/` (검수 통과 필수) |
 
 ## 프로젝트 구조
 

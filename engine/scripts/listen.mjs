@@ -1,9 +1,9 @@
 // 완성 mp4의 소리를 되풀어 측정한다: 음량·장면별 레벨·무음·클리핑·스테레오·대역 균형·효과음 싱크 + 스펙트로그램
 // 사용: node scripts/listen.mjs <id>   (귀로 듣는 것을 대신하지는 못한다. 측정값만 낸다)
 import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp'; import {spawnSync} from 'node:child_process';
-import {ROOT, pid, timeline, outDir, starts, total, mediaBinaries, loudness} from './lib.mjs';
+import {ROOT, pid, timeline, outDir, deliverDir, starts, total, mediaBinaries, loudness} from './lib.mjs';
 const id = pid(); const t = timeline(id); const O = outDir(id); const st = starts(t); const spb = 60 / t.bpm; const R = []; const add = (l, r, m) => R.push([l, r, m]);
-const mp4 = path.join(O, `${id}.mp4`); if (!fs.existsSync(mp4)) { console.error('먼저 render가 필요합니다'); process.exit(2); }
+const mp4 = path.join(deliverDir(id), `${id}.mp4`); if (!fs.existsSync(mp4)) { console.error('먼저 render가 필요합니다'); process.exit(2); }
 const tmp = path.join(O, 'listen.wav');
 const bin = mediaBinaries();
 const ffmpeg = bin ? path.resolve(bin, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg') : process.execPath;
