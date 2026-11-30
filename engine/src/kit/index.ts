@@ -6,3 +6,4 @@ export * from './camera';
 export * from './surface';
 export * from './shape';
 export {defineProject, type Project} from './film';
+export {BlenderShot} from './blender';

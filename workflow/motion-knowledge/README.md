@@ -7,6 +7,7 @@
 | 인트로, 홍보, 설명 영상에서 장면 순서나 메시지가 약함 | [기획·편집](story-type-data.md#기획과-편집) |
 | 한글 자막·숫자·데이터가 읽기 어렵거나 오해를 유발함 | [타이포·데이터](story-type-data.md#한글과-키네틱-타이포), [데이터 전환](story-type-data.md#데이터-모션) |
 | 접기, 관절, 리깅, 원근, 카메라, 반복 패턴이 어색함 | [움직임과 2D·3D](motion-space.md) |
+| 진짜 입체·그림자·물리·재질이 필요함 (SVG 흉내가 싸 보임) | [Blender 3D 샷](../../.claude/skills/blender-3d/SKILL.md) |
 | 마스크·색·그림자·질감·모션 블러가 어색함 | [합성과 색](compositing-delivery.md#합성과-색) |
 | 소리가 씬을 잘 연결하지 못하거나 싱크·음량을 판단하기 어려움 | [편집과 오디오](compositing-delivery.md#사운드-편집과-믹스) |
 | 저해상도, 무음 재생, 자막, 빠른 플래시, 파일 호환성을 확인해야 함 | [접근성·납품](compositing-delivery.md#접근성-프레임-및-납품-검사) |

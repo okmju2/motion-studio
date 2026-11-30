@@ -20,6 +20,7 @@ description: motion-studio 렌더 엔진의 키트 컴포넌트, timeline.json �
 | `node scripts/audio.mjs <id>` | 음악·효과음 합성 → mix.wav |
 | `node scripts/render.mjs <id> --draft` | 절반 해상도 미리보기 mp4 |
 | `node scripts/render.mjs <id>` | 최종 mp4 → `결과물/<id>/` (검수 통과 필수) |
+| `node scripts/blender.mjs <id> <shot> [--preview / --still 0,60 / --draft]` | Blender 3D 샷 → `public/projects/<id>/blender/<shot>.webm` (`blender-3d` 스킬) |
 
 ## 프로젝트 구조
 
@@ -66,6 +67,7 @@ src/projects/<id>/
 | `Draw` `Morph` | d vb w at dur color stroke / a b 경로 |
 | `Ring` `Ripple` `Burst` `Bars` | 원호·파동·방사·막대 |
 | `Glow` `Grid` `Particles` | 배경. 이유가 있을 때만 |
+| `BlenderShot` | shot at style — Blender 클립(알파 유지)을 장면에 깐다. 글자는 그 위에 T로 |
 
 ```tsx
 <Camera scale={[[0, 1.08], [8, 1, 'settle']]} x={[[0, -60], [8, 0, 'settle']]}>
@@ -94,6 +96,7 @@ src/projects/<id>/
 | 글자 일부가 잘린다 | `leading`을 1.1 이상으로 하거나 reveal을 rise로 |
 | `text-hidden` / `text-part` | 글자 획이 다른 층(면·사진·마스크)에 가렸다. verify가 '글자 획만 투명'과 '가림 없는 글자만' 그림을 따로 렌더해 보이는 비율을 잰다. 가린 층을 옮기거나 글자를 그 위로 올린다 |
 | verify가 아무 출력 없이 끝난다 | Node가 정상 종료하면 "완료 전에 종료됨" 경고가 나온다. 그것도 없으면 프로세스가 외부에서 죽은 것이므로 그대로 다시 실행한다(이전 결과는 시작 때 지워져 남지 않는다) |
+| `BlenderShot` 클립을 못 찾는다(404) | `node scripts/blender.mjs <id> <shot>`을 먼저 실행 |
 | 디스크 부족 | `engine/out/<id>/low` 및 오래된 `out/` 폴더 정리(사용자 확인 후) |
 
 Windows에서 번들 FFmpeg 또는 FFprobe가 충돌하면 Remotion compositor 패키지의 복사본과 호환 FFmpeg·FFprobe를 engine/.tools/remotion-binaries/에 두면 render와 listen에서 자동으로 찾는다. 다른 경로는 MOTION_STUDIO_BINARIES_DIR로 지정한다. remotion.exe와 동봉 DLL을 함께 두고, FFmpeg는 Remotion 4.0.546의 filter_script:a와 zscale을 지원하는 빌드를 사용한다.

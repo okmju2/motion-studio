@@ -17,6 +17,7 @@
 - 렌더 엔진 `engine/` (장면 코드는 `engine/src/projects/<id>/`)
 - 기획·검수 기록 `artifacts/<id>/`
 - 완성 영상 `결과물/<id>/<id>.mp4` (작업 파일 `engine/out/<id>/`와 분리)
+- 3D 샷: Blender 5.3 헤드리스. 도우미 `engine/blender/mskit.py`, 실행기 `engine/scripts/blender.mjs`, 샷 스크립트 `engine/src/projects/<id>/blender/*.py`, 합성 `<BlenderShot>`. 절차는 `blender-3d` 스킬
 
 ## 자연어 라우팅
 

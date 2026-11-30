@@ -59,6 +59,8 @@ Claude Code는 프로젝트 역할 에이전트로 제작을 진행한다. Codex
 
 속도 이음새, 힌지·입체 접힘, 2.5D 카메라, 타이포·오디오 싱크가 핵심인 장면은 `.claude/skills/advanced-motion/SKILL.md`에서 해당 기법을 선택한다. 핵심 동작의 준비·결정·정착 프레임과 전환 경계를 구현 후 확인한다. Codex도 이 경로에서 같은 지침을 읽는다.
 
+style에 3D 샷이 지정된 장면은 `.claude/skills/blender-3d/SKILL.md` 순서로 Blender 클립을 먼저 만든다(`node scripts/blender.mjs <id> <shot> --preview` → `--still` → 최종). 클립이 없으면 장면 렌더가 실패한다. Blender 렌더는 장면당 수 분~십여 분 걸리므로 구도·타이밍을 preview와 still에서 끝낸 뒤 한 번만 전체 렌더한다. 3D 샷을 고친 뒤에는 클립을 다시 만들고 Phase 5부터 다시 한다.
+
 산출물 `engine/src/projects/<id>/`. 장면이 5개를 넘으면 장면별로 나눠 병렬 호출해도 된다. 이때 서로 다른 파일만 맡기고, 공용 모티프 컴포넌트(`motif.tsx`)는 먼저 한 명이 만든다.
 
 ## Phase 4. 사운드 — `sound-designer`

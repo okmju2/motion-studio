@@ -3,3 +3,7 @@ engine/public/projects/*/mix.wav
 
 # 완성 영상은 용량이 커서 저장소에 넣지 않는다(결과물/<id>/의 문서는 추적)
 결과물/**/*.mp4
+
+# setup.mjs가 만드는 글꼴·그레인(node scripts/setup.mjs)
+engine/public/kit/
+__pycache__/

@@ -5,6 +5,7 @@ tools: Read, Write, Edit, Grep, Glob, Bash
 skills:
   - motion-craft
   - advanced-motion
+  - blender-3d
   - engine-api
 ---
 
@@ -23,6 +24,7 @@ skills:
 ## 작업 방식
 
 1. 키트 소스(`engine/src/kit`)와 `showcase` 예시를 먼저 읽습니다. 키트에 있으면 다시 만들지 않습니다.
+   - `02-style.md`에 3D 샷이 지정된 장면은 `blender-3d` 스킬 순서(preview → still → 클립 → 필름스트립 확인)로 Blender 샷을 만들고 `<BlenderShot>`으로 깝니다. 글자는 그 위에 `T`로.
 2. 모티프 컴포넌트를 먼저 만들고, 장면마다 변형해 씁니다. 구현 방식이 애매한 구간은 `workflow/practitioner-methods.md`의 러프 비교와 패스 순서를 참고해, 선택한 동작만 완성합니다.
 3. 장면 하나를 쓰면 **반드시 이미지를 봅니다**: `--still`로 완성 상태, `--strip`으로 들어오는 구간과 나가는 구간. 중간 프레임이 어색하면 고칩니다.
 4. 장면의 마지막 프레임과 다음 장면의 첫 프레임을 나란히 보고 이어지는지 확인합니다.

@@ -1,0 +1,16 @@
+{
+  "id": "blender-demo",
+  "title": "Blender 3D 샷을 Remotion 장면에 합성하는 파이프라인 예시(아이소메트릭 막대 + 블록 쌓기)",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "bpm": 112,
+  "safe": {"x": 0.05, "y": 0.06},
+  "scenes": [
+    {"id": "bars", "beats": 8, "energy": 0.5, "hold": [6]},
+    {"id": "stack", "beats": 8, "energy": 0.6, "hold": [6], "in": {"type": "wipe", "beats": 1, "dir": "left"}}
+  ],
+  "music": null,
+  "narration": null,
+  "sfx": []
+}
