@@ -21,6 +21,8 @@
 - 완성 영상 `결과물/<id>/<id>.mp4` (작업 파일 `engine/out/<id>/`와 분리)
 - 3D 샷: Blender 5.3 헤드리스. 도우미 `engine/blender/mskit.py`, 실행기 `engine/scripts/blender.mjs`, 샷 스크립트 `engine/src/projects/<id>/blender/*.py`, 합성 `<BlenderShot>`. 절차는 `blender-3d` 스킬, 모형은 `blender-modeling`, 카메라·조명은 `blender-look`, 참고 이미지 맞추기는 `blender-reference`(도우미 `engine/blender/msmodel.py`)
 
+- 장면 이음새: `motion-joints` 스킬과 `engine/scripts/joints.mjs`(첫 프레임과 장면 경계 검사)
+
 ## 자연어 라우팅
 
 아래와 같은 **영상·모션그래픽 제작 또는 수정 요청**이면 `motion-studio-orchestrator` 스킬을 먼저 사용한다.

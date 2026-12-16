@@ -10,7 +10,7 @@ skills:
 
 ## 입력
 
-- `engine/out/<id>/contact-sheet.png`, `holds/*.png`, `motion-energy.png`
+- `engine/out/<id>/contact-sheet.png`, `holds/*.png`, `motion-energy.png`, `joints.png`(첫 프레임과 장면 경계 앞뒤)
 - `verify.json`의 `flicker` 측정값과, 있으면 `flicker.png`(문제 구간의 연속 프레임)
 - 초기 화면 모드: `engine/out/<id>/early/`의 화면 3장·`sheet.png`·`small.png`, `strip-*.png` 하나
 - 시청자와 길이. 한 문장 메시지와 기획 질문은 첫 관찰을 기록한 뒤 대조한다.

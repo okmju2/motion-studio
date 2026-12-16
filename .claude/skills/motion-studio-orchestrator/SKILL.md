@@ -101,9 +101,12 @@ style에 3D 샷이 지정된 장면은 `.claude/skills/blender-3d/SKILL.md` 순�
 cd engine
 node scripts/check.mjs <id>     # 코드·타임라인·테마
 node scripts/verify.mjs <id>    # 레이아웃·대비·가독·움직임 + 비평용 이미지
+node scripts/joints.mjs <id>    # 첫 프레임 + 장면 이음새(out/<id>/joints.png)
 ```
 
 `verify`의 리듬 판정(`stall`·`event-missing`·`climax`·`under-energy`)은 사건 격자 기준으로 잰다. 고칠 때 회전·맥동을 키워 숫자만 올리지 않는다. 그 구간에 구도가 바뀌는 사건을 넣거나 장면을 줄인다.
+
+`joints`의 '멈춘 컷'은 `.claude/skills/motion-joints/SKILL.md`로 고치거나, 뜻이 있는 컷이면 이유를 `03-notes.md`에 적는다.
 
 FAIL이 있으면 `motion-designer`에게 **FAIL 목록 원문**을 돌려준다. `flash`·`red-flash`·`shimmer`는 `out/<id>/flicker.png`(문제 구간의 연속 프레임)를 함께 준다. FAIL 0이 되기 전에는 비평으로 가지 않는다. WARN은 고치거나 고치지 않는 이유를 `03-notes.md`에 적는다.
 
@@ -111,7 +114,7 @@ FAIL이 있으면 `motion-designer`에게 **FAIL 목록 원문**을 돌려준다
 
 | 전달할 것 | 전달하면 안 되는 것 |
 | --- | --- |
-| `out/<id>/contact-sheet.png`, `holds/`, `motion-energy.png`, `strip-*.png`, 깜빡임 측정값(`verify.json`의 `flicker`)과 있으면 `flicker.png`, 시청자, 길이, `workflow/motif-ledger.md`(이미 나온 화면의 기록). 메시지와 기획 질문은 첫 관찰 후에 대조 | 장면 코드, `00-prompt.md`, `02-style.md`, 제작 의도, 이전 라운드 점수 |
+| `out/<id>/contact-sheet.png`, `holds/`, `motion-energy.png`, `joints.png`, `strip-*.png`, 깜빡임 측정값(`verify.json`의 `flicker`)과 있으면 `flicker.png`, 시청자, 길이, `workflow/motif-ledger.md`(이미 나온 화면의 기록). 메시지와 기획 질문은 첫 관찰 후에 대조 | 장면 코드, `00-prompt.md`, `02-style.md`, 제작 의도, 이전 라운드 점수 |
 
 산출물 `artifacts/<id>/04-critique-r{n}.md`.
 

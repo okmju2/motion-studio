@@ -21,6 +21,7 @@ description: motion-studio 렌더 엔진의 키트 컴포넌트, timeline.json �
 | `node scripts/audio.mjs <id>` | 음악·효과음 합성 → mix.wav |
 | `node scripts/render.mjs <id> --draft` | 절반 해상도 미리보기 mp4 |
 | `node scripts/render.mjs <id>` | 최종 mp4 → `결과물/<id>/` (검수 통과 필수) |
+| `node scripts/joints.mjs <id>` | 첫 프레임과 장면 경계마다 앞뒤 6장 → `out/<id>/joints.png`, '멈춘 컷' 찾기 (`motion-joints` 스킬) |
 | `node scripts/flicker.mjs <id>` | 납품 MP4의 번쩍임·떨림 측정(`--self-test`는 검사기 자체 시험) |
 | `node scripts/mosaic.mjs <id> <shot> 16,32,64` | 최종 Blender 샷을 n칸 모자이크 클립으로(`<shot>-m16.webm` …). 칸이 정사각형이 되게 n×높이/너비가 정수여야 한다. 해상도가 단계적으로 올라가는 연출·격자 모티프용 |
 | `node scripts/blender.mjs <id> <shot> [--preview / --still 0,60 / --draft / --fresh]` | Blender 3D 샷 → `public/projects/<id>/blender/<shot>.webm` (`blender-3d` 스킬). 끊긴 렌더는 같은 명령으로 이어진다 |

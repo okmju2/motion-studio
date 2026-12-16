@@ -14,7 +14,7 @@ import bpy, math, os
 from mathutils import Vector
 import mskit as K
 
-__all__ = ['cut', 'lathe', 'tube', 'plate', 'gear_outline', 'row', 'ring', 'fit_camera', 'dolly', 'framing', 'light_rig', 'inspect_pass', 'stepped']
+__all__ = ['cut', 'lathe', 'tube', 'plate', 'gear_outline', 'row', 'ring', 'fit_camera', 'dolly', 'view_of', 'view_path', 'framing', 'light_rig', 'inspect_pass', 'stepped']
 
 # ───────────────────────── 모델링 ─────────────────────────
 def cut(target, cutter, mat=None, edge=0.018):
@@ -187,6 +187,24 @@ def dolly(cam, tgt, trk):
     for i in range(3):
         K.drive(tgt, 'location', i, lambda f, b, i=i: K.value_at(T, b)[1 + i])
         K.drive(cam, 'location', i, lambda f, b, i=i: K.value_at(T, b)[1 + i] + d0[i] * K.value_at(T, b)[0])
+
+def view_of(cam):
+    """지금 카메라의 구도를 값으로 꺼낸다(위치·볼 곳·시프트·렌즈). 두 샷이 같은 구도를 나눠 쓸 때 model.py에 상수로 적어 둔다"""
+    bpy.context.view_layer.update(); d = cam.data; t = bpy.data.objects[cam['target']].matrix_world.translation
+    r = lambda v: tuple(round(x, 4) for x in v)
+    return dict(loc=r(cam.matrix_world.translation), tgt=r(t), shift=r((d.shift_x, d.shift_y)), lens=round(d.lens, 3))
+
+def view_path(cam, tgt, trk):
+    """구도에서 구도로 옮겨 간다. trk=[[비트, view, 이징?], ...]. 앞 샷의 마지막 view = 뒤 샷의 첫 view로 두면 컷이 보이지 않는다.
+    orbit()·dolly()와 함께 쓰지 않는다"""
+    if cam.parent: raise ValueError('view_path는 orbit()한 카메라에 쓸 수 없다')
+    flat = lambda v: tuple(v['loc']) + tuple(v['tgt']) + tuple(v['shift']) + (v['lens'],)
+    T = [[k[0], flat(k[1])] + list(k[2:3]) for k in trk]
+    for i in range(3):
+        K.drive(cam, 'location', i, lambda f, b, i=i: K.value_at(T, b)[i])
+        K.drive(tgt, 'location', i, lambda f, b, i=i: K.value_at(T, b)[3 + i])
+    for j, p in ((6, 'shift_x'), (7, 'shift_y'), (8, 'lens')):
+        K.drive(cam.data, p, None, lambda f, b, j=j: K.value_at(T, b)[j])
 
 def framing(S, objs=None, margin=0.04, samples=9):
     """카메라와 물체가 움직이는 동안 물체가 화면 여백(margin)을 넘는지 잰다. 트랙을 모두 단 뒤 S.render() 직전에 부른다"""
