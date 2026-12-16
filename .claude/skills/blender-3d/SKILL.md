@@ -27,20 +27,28 @@ src/projects/<id>/blender/<shot>.py  ──node scripts/blender.mjs──▶  pu
 
 3D를 넣어도 이 하네스의 기본 감각(볼드한 색면, 평면 그래픽)은 유지한다. 그래서 기본 재질은 **`facet`(면 방향 3톤, 테마 hex 그대로)** 이다. 사실적인 `soft`/`glass`는 재질이 주제일 때만.
 
+## 함께 쓰는 스킬
+
+이 문서는 렌더와 합성 절차다. 화면의 질은 아래 세 스킬이 맡는다.
+
+| 필요한 것 | 스킬 |
+| --- | --- |
+| 물체 모형(파내기·회전체·파이프·반복 부품), 장난감처럼 보임, 외곽선 끊김 | [blender-modeling](../blender-modeling/SKILL.md) |
+| 카메라·렌즈·글자 자리·조명·카메라 움직임, 밋밋함 | [blender-look](../blender-look/SKILL.md) |
+| 사용자가 준 사진·스케치에 맞추기 | [blender-reference](../blender-reference/SKILL.md) |
+
 ## 작업 순서 (반드시 이 순서)
 
 1. **설계** — `03-notes.md`에 샷마다: 무엇이 움직이나, 카메라, 투명/불투명, 길이(장면 id 또는 비트), 화면에서 글자가 들어갈 빈 자리.
 2. **스크립트** — `src/projects/<id>/blender/<shot>.py`. `from mskit import *`로 시작한다. API는 `engine/blender/mskit.py` 상단 독스트링과 [레시피](references/recipes.md).
 3. **구도 미리보기** (프레임당 ~1초)
    `node scripts/blender.mjs <id> <shot> --preview` → 처음·중간·끝 3장. 잘림·여백·글자 자리를 여기서 잡는다.
-4. **품질 still** (프레임당 4~8초) — 핵심 프레임 2~3장만: `--still 40,100`. 투명 샷은 테마 bg에 얹어 보고(아래 명령), 색·그림자·외곽선을 확인한다.
+4. **품질 still** (프레임당 4~8초) — 핵심 프레임 2~3장만: `--still 40,100`. 시트로 색·그림자·외곽선, 물체끼리 뚫거나 떠 있는 곳을 확인한다. 움직이는 샷은 **시작·가장 큰 동작·끝** 자세를 반드시 포함한다.
 5. **클립** — `node scripts/blender.mjs <id> <shot>` (최종) 또는 `--draft`(절반 해상도, 납품 금지). 끝나면 `out/<id>/blender/<shot>-strip.png` 필름스트립을 **반드시 본다**.
 6. **합성** — 장면 tsx에 `<BlenderShot shot="..." />`, 그 위에 `T`. 그다음은 평소대로 `check` → `verify` → 비평 → `render`.
+   같은 샷을 낮은 해상도 칸으로 보여 줘야 하면(모자이크·격자 연출) `node scripts/mosaic.mjs <id> <shot> 16,32,64`. 여러 장면이 한 모형을 쓰면 [함정 문서](references/gotchas.md)의 '여러 샷을 한 모형으로 이어 붙이기'를 따른다.
 
-투명 still을 바탕색에 얹어 보기:
-```
-.tools/remotion-binaries/ffmpeg.exe -v error -y -f lavfi -i color=0xF4EFE6:s=1920x1080 -i out/<id>/blender/<shot>/still-0100.png -filter_complex "overlay,scale=960:-1" -frames:v 1 out/<id>/blender/<shot>-comp.png
-```
+`--still`·`--preview`는 `out/<id>/blender/<shot>-stills.png`에 시트를 만든다. 투명 샷은 `theme.ts`의 bg 위에 얹힌다(없으면 흰색). 투명 PNG를 바로 열면 검은 바탕이라 그림자와 외곽선이 안 보이므로 **시트를 본다.**
 
 ## 길이와 타이밍
 
@@ -84,7 +92,8 @@ src/projects/<id>/blender/<shot>.py  ──node scripts/blender.mjs──▶  pu
 - 3D 안에 글자를 넣을 때(`text3d`)는 오브젝트로서의 글자(쌓이는 글자 블록 등)만. 정보 전달 카피를 3D로 쓰면 검수기가 못 읽고 원근 때문에 가독성도 떨어진다.
 - 색은 theme.ts의 hex만. facet의 밝은/어두운 면 색은 style 문서에 함께 적는다(art-director 몫).
 - 렌더한 클립은 필름스트립을 보고, Remotion 합성 후 `verify --strip`으로 장면 경계를 다시 본다.
-- `--draft` 클립으로 납품하지 않는다. `out/<id>/blender/<shot>/clip.json`의 `draft`가 false인지 확인한다.
+- `--draft` 클립은 초기 화면 검수까지만 쓴다. `check`와 `render`가 초안·오래된·짧은 클립을 막는다(기록은 클립 옆 `<shot>.json`, 지우지 않는다).
+- 렌더가 끊기면 같은 명령을 다시 실행한다. 스크립트·길이·화질이 같으면 끝난 프레임 다음부터 잇는다. 처음부터 다시 뽑으려면 `--fresh`. 불러온 이미지·모델 파일만 바뀐 경우는 감지하지 못하므로 `--fresh`를 쓴다.
 
 ## 단계별 학습 경로
 

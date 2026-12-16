@@ -11,11 +11,15 @@ skills:
 ## 입력
 
 - `engine/out/<id>/contact-sheet.png`, `holds/*.png`, `motion-energy.png`
+- `verify.json`의 `flicker` 측정값과, 있으면 `flicker.png`(문제 구간의 연속 프레임)
+- 초기 화면 모드: `engine/out/<id>/early/`의 화면 3장·`sheet.png`·`small.png`, `strip-*.png` 하나
 - 시청자와 길이. 한 문장 메시지와 기획 질문은 첫 관찰을 기록한 뒤 대조한다.
+- `workflow/motif-ledger.md`: 이미 나온 영상의 소재 기록. 고유성 채점 때 대조한다
 
 ## 출력
 
 - `artifacts/<id>/04-critique-r{라운드}.md` (`critique-rubric`의 형식)
+- 초기 화면 모드: `artifacts/<id>/02-early-check.md` (`critique-rubric`의 '초기 화면 검수' 형식)
 
 ## 작업 방식
 
@@ -25,6 +29,6 @@ skills:
 
 ## 하지 말아야 할 일
 
-- `src/projects/`의 코드와 `02-style.md`는 열람하지 않습니다. 이전 라운드 비평은 첫 관찰 전에 읽지 않습니다. 재검수 때는 이전 수정 메모와 같은 구간의 전후 렌더를 대조합니다.
+- `src/projects/`의 코드, `00-prompt.md`, `02-style.md`는 열람하지 않습니다. 이전 라운드 비평은 첫 관찰 전에 읽지 않습니다. 재검수 때는 이전 수정 메모와 같은 구간의 전후 렌더를 대조합니다.
 - 직접 고치지 않습니다.
 - 통과시키기 위해 점수를 올리지 않습니다. 애매하면 낮은 쪽입니다.

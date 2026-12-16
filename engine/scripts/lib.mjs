@@ -1,4 +1,4 @@
-import path from 'node:path'; import fs from 'node:fs'; import {fileURLToPath} from 'node:url';
+import path from 'node:path'; import fs from 'node:fs'; import crypto from 'node:crypto'; import {fileURLToPath} from 'node:url';
 import {bundle} from '@remotion/bundler'; import {selectComposition} from '@remotion/renderer';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const arg = (n, d) => { const i = process.argv.indexOf('--' + n); if (i < 0) return d; const v = process.argv[i + 1]; return v === undefined || v.startsWith('--') ? true : v; };
@@ -16,6 +16,45 @@ export const b2f = (b, t) => Math.round((b * 60 * t.fps) / t.bpm);
 export const starts = (t) => { let a = 0; return t.scenes.map((s) => { const x = a; a += s.beats; return x; }); };
 export const total = (t) => t.scenes.reduce((a, s) => a + s.beats, 0);
 export const trBeats = (s) => (s?.in && s.in.type !== 'cut' ? s.in.beats ?? 1 : 0);
+// ── Blender 클립이 지금 소스로 만든 것인가 ──
+const sha = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);
+/** 샷 스크립트와, 그 스크립트가 불러오는 같은 폴더의 .py(model.py 등). 공용 도우미(mskit·msmodel)는 kitKey가 따로 본다 */
+export const shotFiles = (id, shot) => {
+  const dir = path.join(ROOT, 'src/projects', id, 'blender'); const seen = new Set();
+  const visit = (name) => { const f = path.join(dir, name + '.py'); if (seen.has(f) || !fs.existsSync(f)) return; seen.add(f); for (const m of fs.readFileSync(f, 'utf8').matchAll(/^\s*(?:from\s+(\w+)\s+import|import\s+([\w ,]+))/gm)) for (const n of (m[1] ?? m[2]).split(',')) visit(n.trim().split(/\s+/)[0]); };
+  visit(shot); return [...seen].sort();
+};
+export const shotKey = (id, shot, t) => sha(shotFiles(id, shot).map((f) => path.basename(f) + '\n' + fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n')).join('\n') + JSON.stringify([t.fps, t.bpm, t.width, t.height]));
+/** 공용 도우미의 지문. msmodel은 그것을 불러오는 샷에만 넣는다. 도우미에 함수를 더해도 그림은 대개 그대로라 바뀌면 FAIL이 아니라 WARN(clip-kit)이다 */
+export const kitKey = (id, shot) => { const rd = (n) => fs.readFileSync(path.join(ROOT, 'blender', n + '.py'), 'utf8').replace(/\r\n/g, '\n'); return sha(rd('mskit') + (shotFiles(id, shot).some((f) => /^\s*(from|import)\s+msmodel\b/m.test(fs.readFileSync(f, 'utf8'))) ? rd('msmodel') : '')); };
+/** 장면 이름과 같은 샷의 길이 = 장면 + 다음 전환. 장면이 아니면 null */
+export const sceneFrames = (t, sid) => { const i = t.scenes.findIndex((s) => s.id === sid); if (i < 0) return null; const a = starts(t)[i]; return b2f(a + t.scenes[i].beats, t) - b2f(a, t) + b2f(trBeats(t.scenes[i + 1]), t); };
+export const clipDir = (id) => path.join(ROOT, 'public/projects', id, 'blender');
+/** 쓰면 안 되는 Blender 클립 목록. 기록은 클립 옆 <shot>.json(없으면 옛 위치 out/…/clip.json, 그때는 시각으로 비교) */
+export const clipIssues = (id, t) => {
+  const dir = clipDir(id); const out = []; if (!fs.existsSync(dir)) return out;
+  const all = fs.readdirSync(dir).filter((f) => f.endsWith('.webm')).map((f) => f.slice(0, -5));
+  const add = (level, rule, msg, where) => out.push({level, rule, msg, where}); const mt = (n) => fs.statSync(path.join(dir, n + '.webm')).mtimeMs;
+  for (const shot of all) {
+    const redo = `node scripts/blender.mjs ${id} ${shot}`; const m = /^(.+)-m(\d+)$/.exec(shot);
+    const read = (n) => { const a = path.join(dir, n + '.json'), b = path.join(ROOT, 'out', id, 'blender', n, 'clip.json'); const f = fs.existsSync(a) ? a : fs.existsSync(b) ? b : null; return f ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; };
+    if (m && all.includes(m[1])) { const base = read(m[1]); if (base?.key ? !(base.mosaics ?? []).includes(+m[2]) : mt(shot) < mt(m[1])) add('FAIL', 'clip-stale', `모자이크가 원본 샷보다 오래됐다 → node scripts/mosaic.mjs ${id} ${m[1]} ${m[2]}`, shot); continue; }
+    const files = shotFiles(id, shot); if (!files.length) { add('WARN', 'clip-unknown', '샷 스크립트가 없어 최신인지 확인할 수 없다', shot); continue; }
+    const c = read(shot); if (!c) { add('WARN', 'clip-unknown', `제작 기록이 없어 최신인지 확인할 수 없다. 확실하지 않으면 ${redo}`, shot); continue; }
+    if (c.draft) add('FAIL', 'clip-draft', `초안 화질(절반 해상도) 클립이다 → ${redo}`, shot);
+    const stale = c.key ? c.key !== shotKey(id, shot, t) : files.some((f) => fs.statSync(f).mtimeMs > Date.parse(c.at));
+    if (stale) add('FAIL', 'clip-stale', `샷 스크립트나 fps·BPM·크기가 클립을 만든 뒤 바뀌었다 → ${redo}`, shot);
+    else if (c.kit && c.kit !== kitKey(id, shot)) add('WARN', 'clip-kit', `공용 도우미(mskit·msmodel)가 바뀐 뒤 다시 렌더하지 않았다. 그림에 영향이 있으면 ${redo}`, shot);
+    const need = c.length === 'custom' ? null : sceneFrames(t, c.scene ?? shot);
+    if (need !== null && c.frames < need) add('FAIL', 'clip-short', `클립 ${c.frames}프레임 < 장면 ${need}프레임: 끝이 비거나 멈춘다 → ${redo}`, shot);
+  }
+  return out;
+};
+/** 검수 뒤에 바뀌면 다시 검수해야 하는 파일: 프로젝트 코드, 공용 키트, 화면 소재. 소리는 화면 검수와 무관해 뺀다 */
+export const newestVisual = (id) => {
+  let m = 0, file = ''; const walk = (d) => { if (!fs.existsSync(d)) return; for (const e of fs.readdirSync(d, {withFileTypes: true})) { const f = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== '__pycache__') walk(f); } else if (!/\.(wav|mp3)$/i.test(e.name) && !(d === clipDir(id) && e.name.endsWith('.json'))) { const x = fs.statSync(f).mtimeMs; if (x > m) { m = x; file = f; } } } };
+  walk(path.join(ROOT, 'src/projects', id)); walk(path.join(ROOT, 'src/kit')); walk(path.join(ROOT, 'public/projects', id)); return {mtime: m, file: path.relative(ROOT, file)};
+};
 // 소스·public·설정이 마지막 번들 이후 그대로면 번들을 다시 만들지 않는다(명령마다 3~4초 절약). 바뀐 파일이 하나라도 있으면 다시 만든다
 const newest = () => { let m = 0, n = 0; const walk = (d) => { if (!fs.existsSync(d)) return; for (const e of fs.readdirSync(d, {withFileTypes: true})) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else { m = Math.max(m, fs.statSync(f).mtimeMs); n++; } } }; walk(path.join(ROOT, 'src')); walk(path.join(ROOT, 'public')); for (const f of ['package.json', 'remotion.config.ts', 'tsconfig.json']) if (fs.existsSync(path.join(ROOT, f))) m = Math.max(m, fs.statSync(path.join(ROOT, f)).mtimeMs); return m + ':' + n; };
 export const build = async () => { const out = path.join(ROOT, 'out/.bundle'), stamp = path.join(out, '.stamp'), key = newest();

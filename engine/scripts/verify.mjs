@@ -1,15 +1,16 @@
 // 렌더 검수: 정지 프레임(레이아웃·대비·가독) + 전 구간 움직임 분석 + 비평용 이미지 생성
-// 사용: node scripts/verify.mjs <id> [--stills] [--strip 시작비트 끝비트] [--still 비트]
+// 사용: node scripts/verify.mjs <id> [--stills] [--strip 시작비트 끝비트] [--still 비트] [--frames 비트,비트,비트]
 import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp';
 import {renderStill, renderFrames, openBrowser} from '@remotion/renderer';
 import {ROOT, arg, pid, timeline, outDir, b2f, starts, total, trBeats, build, comp} from './lib.mjs';
+import {flickerAnalyzer, flickerIssues} from './flicker.mjs';
 const id = pid(); const t = timeline(id); const O = outDir(id); const st = starts(t); const FR = b2f(total(t), t);
 // 브라우저 하나를 열어 모든 렌더가 같이 쓴다(렌더마다 새로 띄우면 그 시간이 대부분이다)
 const browser = await openBrowser('chrome', {chromiumOptions: {gl: 'angle'}, logLevel: 'error'});
 const log = {logLevel: 'error', chromiumOptions: {gl: 'angle'}, puppeteerInstance: browser};
 const finish = async (code) => { done = true; await browser.close({silent: true}).catch(() => {}); process.exit(code); };
 // 중간에 죽으면 옛 결과를 새 결과로 오해하지 않도록 검사 시작 때 지운다
-if (!arg('still') && !arg('strip')) for (const f of ['verify.json', ...(arg('stills') ? [] : ['motion.json', 'motion-energy.png', 'contact-sheet.png'])]) fs.rmSync(path.join(O, f), {force: true});
+if (!arg('still') && !arg('strip') && !arg('frames')) for (const f of ['verify.json', ...(arg('stills') ? [] : ['motion.json', 'motion-energy.png', 'contact-sheet.png', 'flicker.png'])]) fs.rmSync(path.join(O, f), {force: true});
 let done = false; process.on('exit', (c) => { if (!done) console.error(`[verify] 완료 전에 종료됨(코드 ${c}). 결과를 쓰지 말고 다시 실행하세요`); });
 const serveUrl = await build();
 const R = []; const add = (level, rule, msg, where = '') => R.push({level, rule, msg, where});
@@ -19,6 +20,13 @@ if (arg('still')) {
   const c = await comp(serveUrl, id, {}, {puppeteerInstance: browser}); const b = Number(arg('still')); const f = path.join(O, `still-${b}.png`);
   await renderStill({composition: c, serveUrl, frame: Math.min(FR - 1, b2f(b, t)), output: f, inputProps: {qa: false, analysis: false}, ...log});
   console.log(f); await finish(0);
+}
+// ── 단발: 초기 화면 검수용(전체 장면을 만들기 전). 대표 화면을 원본 크기로 저장하고, 나란히·작게 본 시트를 만든다
+if (arg('frames')) {
+  const bs = String(arg('frames')).split(',').map(Number); if (bs.some((b) => !(b >= 0 && b <= total(t)))) { console.error(`--frames 비트가 잘못됐습니다(0~${total(t)}): ${arg('frames')}`); await finish(2); }
+  const E = path.join(O, 'early'); fs.rmSync(E, {recursive: true, force: true}); fs.mkdirSync(E, {recursive: true}); const c = await comp(serveUrl, id, {}, {puppeteerInstance: browser}); const big = [], small = [], lab = [];
+  for (const b of bs) { const f = path.join(E, `frame-${b}.png`); await renderStill({composition: c, serveUrl, frame: Math.min(FR - 1, b2f(b, t)), output: f, inputProps: {qa: false, analysis: false}, ...log}); big.push(await sharp(f).resize(t.width > t.height ? 640 : 360).png().toBuffer()); small.push(await sharp(f).resize(t.width > t.height ? 200 : 110).png().toBuffer()); lab.push(`${b}b`); console.log(f); }
+  await sheet(big, path.join(E, 'sheet.png'), Math.min(3, bs.length), lab); await sheet(small, path.join(E, 'small.png'), bs.length); console.log(path.join(E, 'sheet.png') + '\n' + path.join(E, 'small.png')); await finish(0);
 }
 // ── 단발: 구간 필름스트립 (전환·등장의 움직임 확인용)
 if (arg('strip')) {
@@ -94,6 +102,7 @@ for (let i = 0; i < t.scenes.length; i++) {
 }
 console.log('[verify] 정지 프레임 검사 완료');
 
+let flick = null;
 // ── 2) 움직임 분석 (그레인·앰비언트를 끈 저해상도 전 프레임)
 if (!arg('stills')) {
   const scale = Math.max(0.1, 240 / Math.min(t.width, t.height)); const D = path.join(O, 'low'); fs.rmSync(D, {recursive: true, force: true}); fs.mkdirSync(D, {recursive: true});
@@ -118,9 +127,39 @@ if (!arg('stills')) {
   const first = Math.round(t.fps * 0.7); if (d.slice(1, first).reduce((a, b) => a + b, 0) < 2) add('WARN', 'weak-open', '첫 0.7초에 움직임이 거의 없다: 훅이 약하다', where(0));
   const per = t.scenes.map((s, i) => { const a = b2f(st[i], t), z = Math.min(FR, b2f(st[i] + s.beats, t)); const seg = d.slice(a, z); const mean = seg.reduce((x, y) => x + y, 0) / seg.length; const act = seg.filter((v) => v > 0.05).length / seg.length; return {id: s.id, motion: +mean.toFixed(2), active: +(act * 100).toFixed(0), peak: +Math.max(...seg).toFixed(1)}; });
   per.forEach((p) => { if (p.active < 35) add('WARN', 'low-activity', `움직이는 시간 ${p.active}%: 장면 중반 사건을 추가`, p.id); });
+  // ── 리듬: 구도 변화(0.5초 사이, 가로 16칸 색 지도). 회전·맥동·드리프트는 거의 잡히지 않고, 위치·크기·개수·색면이 바뀌어야 오른다.
+  // 기준값은 지난 납품 6편을 비평 지적과 대조해 정했다(nightline sun·ai-label 대기 구간을 잡고, 합격작 color-rush·apple-eye는 통과)
+  const coarse = []; for (const f of frames) coarse.push(await sharp(f).resize(16).removeAlpha().raw().toBuffer());
+  const K = Math.round(t.fps * 0.5); const pc = coarse.map((c, i) => (i < K ? 0 : df(c, coarse[i - K])));
+  const restF = t.scenes.flatMap((s, i) => (s.rests ?? []).map(([a, z]) => [b2f(st[i] + a, t), b2f(st[i] + z, t) + K]));
+  const rested = (f) => restF.some(([a, z]) => f >= a && f <= z);
+  // 순간 변화(스파이크): 인접 프레임 차이가 주변의 4배를 넘는 프레임. 모자이크가 쪼개지거나 색이 확 바뀌는 '세부 사건'은
+  // 거친 색 지도로는 작게 잡히지만 눈에는 분명한 사건이다. 회전·맥동·드리프트는 연속이라 스파이크가 되지 않는다
+  const spike = d.map((v, i) => { if (i < 2 || i > FR - 3) return false; const nb = d.slice(Math.max(1, i - 6), i).concat(d.slice(i + 1, i + 7)).sort((a, b) => a - b); return v > Math.max(1.0, 4 * nb[Math.floor(nb.length / 2)]); });
+  const spikeNear = (i, a, z) => { for (let j = Math.max(0, i - a); j <= Math.min(FR - 1, i + z); j++) if (spike[j]) return true; return false; };
+  const STALL = 5; let srun = 0;
+  for (let i = K; i <= FR; i++) { const quiet = i < FR && pc[i] < STALL && !rested(i) && !spikeNear(i, K, 0); if (quiet) srun++; else { const sec = (srun + K) / t.fps; if (sec >= 1.8) add(sec > 2.5 ? 'FAIL' : 'WARN', 'stall', `${sec.toFixed(1)}초 동안 구도가 거의 그대로다(회전·흔들림만). 구도가 바뀌는 사건을 넣거나, 독해·긴장이면 timeline rests에 적는다`, where(i - srun - K)); srun = 0; } }
+  const lvl = t.scenes.map((s, i) => { const a = b2f(st[i] + trBeats(s), t) + K, z = Math.min(FR, b2f(st[i] + s.beats, t)); const seg = pc.slice(a, Math.max(a + 1, z)).sort((x, y) => x - y); return seg[Math.floor(seg.length / 2)] ?? 0; });
+  const lmax = Math.max(1e-6, ...lvl); const E = t.scenes.map((s) => s.energy ?? 0.5); const ci = E.indexOf(Math.max(...E));
+  if (t.scenes.length > 2 && lvl[ci] < lmax * 0.8) { const top = t.scenes[lvl.indexOf(lmax)].id; add(lvl[ci] < lmax * 0.5 ? 'FAIL' : 'WARN', 'climax', `절정 ${t.scenes[ci].id}의 구도 변화(${lvl[ci].toFixed(1)})가 ${top}(${lmax.toFixed(1)})의 ${Math.round((lvl[ci] / lmax) * 100)}%: 절정이 가장 커야 한다`, t.scenes[ci].id); }
+  t.scenes.forEach((s, i) => { const n = lvl[i] / lmax; if (i !== ci && E[i] - n > 0.5) add('WARN', 'under-energy', `계획 energy ${E[i]}인데 측정 ${n.toFixed(2)}: 계획보다 훨씬 조용하다`, s.id); });
+  t.scenes.forEach((s, i) => (s.events ?? []).forEach(([b, verb]) => { const f = b2f(st[i] + b, t); const win = pc.slice(Math.min(FR - 1, f + 3), Math.min(FR, f + K + Math.round(t.fps * 0.35))); if (win.length && Math.max(...win) < 6 && !spikeNear(f, 0, K)) add('WARN', 'event-missing', `사건 "${verb}"(${b}비트)이 화면 구도를 거의 바꾸지 않았다(최대 ${Math.max(...win).toFixed(1)})`, `${s.id}@${b}`); }));
+  per.forEach((p, i) => { p.composition = +lvl[i].toFixed(1); });
+  // ── 깜빡임(flicker.mjs): 비평가는 정지 화면만 보므로 시간 방향의 번쩍임·떨림은 여기서 재서 넘긴다
+  const meta = await sharp(frames[0]).metadata(); const measure = async (bufs) => { const a = flickerAnalyzer(meta.width, meta.height, t.fps); for (const f of bufs) a.push(await sharp(f).resize(meta.width, meta.height).removeAlpha().raw().toBuffer()); return a.result(); };
+  flick = await measure(frames); const shown = [];
+  for (const x of flickerIssues(flick)) {
+    const a = x.rule === 'shimmer' ? Math.max(0, x.frame - 8) : Math.max(0, x.frame - t.fps + 1), z = Math.min(FR - 1, x.rule === 'shimmer' ? x.frame + 3 : x.frame);
+    // 떨림은 작은 크기로 그릴 때 생긴 잡음일 수 있어, 그 구간만 원본 크기로 다시 그려 줄인 뒤 확인한다
+    if (x.rule === 'shimmer') { const hi = []; for (let f = a; f <= z; f++) hi.push((await renderStill({composition: ca, serveUrl, frame: f, imageFormat: 'png', inputProps: {qa: false, analysis: true}, ...log})).buffer); const again = (await measure(hi)).shimmer; flick.shimmer.confirmed = again.area; if (again.area < 1) continue; }
+    add(x.level, x.rule, x.msg, where(x.frame)); const step = Math.max(1, Math.ceil((z - a + 1) / 18)); for (let f = a; f <= z; f += step) shown.push([frames[f], `${x.rule} F${f}`]);
+  }
+  if (shown.length) await sheet(shown.map((s) => s[0]), path.join(O, 'flicker.png'), t.width > t.height ? 6 : 9, shown.map((s) => s[1]));
+  for (const k of ['flash', 'red', 'shimmer']) { flick[k].where = where(flick[k].frame); }
+  console.log(`[verify] 깜빡임: 번쩍임 최대 ${flick.flash.perSec}회/초 · 빨강 ${flick.red.perSec}회/초 · 떨림 최대 ${flick.shimmer.area}%(${flick.shimmer.seconds}초)`);
   // 에너지 그래프
-  const W = 1600, H = 260, mx = Math.max(8, ...d.slice().sort((a, b) => b - a).slice(Math.floor(FR * 0.01), Math.floor(FR * 0.01) + 1)); const X = (f) => (f / FR) * W;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#111"/>${t.scenes.map((s, i) => `<line x1="${X(b2f(st[i], t))}" x2="${X(b2f(st[i], t))}" y1="0" y2="${H}" stroke="#555"/><text x="${X(b2f(st[i], t)) + 6}" y="18" fill="#bbb" font-size="14" font-family="Consolas">${s.id}</text>`).join('')}<polyline fill="none" stroke="#7CFFB2" stroke-width="1.6" points="${d.map((v, f) => `${X(f).toFixed(1)},${(H - 6 - (Math.min(v, mx) / mx) * (H - 40)).toFixed(1)}`).join(' ')}"/></svg>`;
+  const W = 1600, H = 260, mx = Math.max(8, ...d.slice().sort((a, b) => b - a).slice(Math.floor(FR * 0.01), Math.floor(FR * 0.01) + 1)); const X = (f) => (f / FR) * W; const pmx = Math.max(20, ...pc.slice().sort((a, b) => b - a).slice(Math.floor(FR * 0.01), Math.floor(FR * 0.01) + 1));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#111"/>${t.scenes.map((s, i) => `<line x1="${X(b2f(st[i], t))}" x2="${X(b2f(st[i], t))}" y1="0" y2="${H}" stroke="#555"/><text x="${X(b2f(st[i], t)) + 6}" y="18" fill="#bbb" font-size="14" font-family="Consolas">${s.id}</text>`).join('')}<polyline fill="none" stroke="#7CFFB2" stroke-width="1.6" points="${d.map((v, f) => `${X(f).toFixed(1)},${(H - 6 - (Math.min(v, mx) / mx) * (H - 40)).toFixed(1)}`).join(' ')}"/><polyline fill="none" stroke="#FF9F43" stroke-width="2" opacity=".9" points="${pc.map((v, f) => `${X(f).toFixed(1)},${(H - 6 - (Math.min(v, pmx) / pmx) * (H - 40)).toFixed(1)}`).join(' ')}"/><text x="${W - 330}" y="38" fill="#7CFFB2" font-size="13" font-family="Consolas">green: all motion</text><text x="${W - 180}" y="38" fill="#FF9F43" font-size="13" font-family="Consolas">orange: composition</text></svg>`;
   await sharp(Buffer.from(svg)).png().toFile(path.join(O, 'motion-energy.png'));
   // 비평용 콘택트시트: 장면당 6장
   const cells = [], labels = [];
@@ -128,10 +167,10 @@ if (!arg('stills')) {
   await sheet(cells, path.join(O, 'contact-sheet.png'), 6, labels);
   fs.rmSync(D, {recursive: true, force: true});
   fs.writeFileSync(path.join(O, 'motion.json'), JSON.stringify(per, null, 1));
-  console.log('[verify] 장면별 움직임:', per.map((p) => `${p.id} ${p.motion}(활동 ${p.active}%)`).join(' · '));
+  console.log('[verify] 장면별 움직임:', per.map((p) => `${p.id} ${p.motion}(활동 ${p.active}%, 구도 ${p.composition})`).join(' · '));
 }
 const fail = R.filter((r) => r.level === 'FAIL').length;
-fs.writeFileSync(path.join(O, 'verify.json'), JSON.stringify({id, full: !arg('stills'), when: new Date().toISOString(), fail, warn: R.length - fail, issues: R}, null, 1));
+fs.writeFileSync(path.join(O, 'verify.json'), JSON.stringify({id, full: !arg('stills'), when: new Date().toISOString(), fail, warn: R.length - fail, flicker: flick, issues: R}, null, 1));
 console.log(`[verify] ${id} · FAIL ${fail} / WARN ${R.length - fail}`); R.forEach((r) => console.log(`  ${r.level} ${r.rule} ${r.where} — ${r.msg}`));
 console.log(`  이미지: ${path.join(O, 'contact-sheet.png')} / ${holdDir} / motion-energy.png`);
 await finish(fail ? 1 : 0);

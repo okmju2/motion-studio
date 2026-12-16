@@ -4,12 +4,14 @@
 
 ## 왜 품질이 달라지는가
 
-평범한 프롬프트는 기획·디자인·애니메이션·검수를 한 번에 시키고 결과를 보지 않은 채 끝낸다. 이 하네스는 네 가지를 강제한다.
+평범한 프롬프트는 기획·디자인·애니메이션·검수를 한 번에 시키고 결과를 보지 않은 채 끝낸다. 이 하네스는 여섯 가지를 강제한다.
 
+0. **제작 프롬프트가 먼저다.** 한 줄 요청을 목표·조건·톤·위험·성공 조건이 담긴 `artifacts/<id>/00-prompt.md`로 바꾼 뒤 기획한다(`workflow/production-prompt.md`).
 1. **기획이 먼저다.** 비트시트 없이 장면 코드를 쓰지 않는다.
-2. **맨땅에서 코딩하지 않는다.** 검증된 모션 키트(`engine/src/kit`)로 조립한다.
-3. **기계가 먼저 잡는다.** 겹침·안전영역·대비·가독시간·정지화면·튐을 자동 측정하고 FAIL이면 렌더가 막힌다.
-4. **눈으로 본 것만 채점한다.** 비평가는 실제 프레임을 보고, 코드와 제작 의도는 보지 않는다.
+2. **전체를 만들기 전에 본다.** 대표 화면 3장과 핵심 동작 하나를 먼저 비평받는다(`02-early-check.md`).
+3. **맨땅에서 코딩하지 않는다.** 검증된 모션 키트(`engine/src/kit`)로 조립한다.
+4. **기계가 먼저 잡는다.** 겹침·안전영역·대비·가독시간·정지화면·튐·깜빡임을 자동 측정하고, FAIL이거나 초안·오래된 Blender 클립이면 렌더가 막힌다.
+5. **눈으로 본 것만 채점한다.** 비평가는 실제 프레임을 보고, 코드와 제작 의도는 보지 않는다.
 
 ## 주요 위치
 
@@ -17,7 +19,7 @@
 - 렌더 엔진 `engine/` (장면 코드는 `engine/src/projects/<id>/`)
 - 기획·검수 기록 `artifacts/<id>/`
 - 완성 영상 `결과물/<id>/<id>.mp4` (작업 파일 `engine/out/<id>/`와 분리)
-- 3D 샷: Blender 5.3 헤드리스. 도우미 `engine/blender/mskit.py`, 실행기 `engine/scripts/blender.mjs`, 샷 스크립트 `engine/src/projects/<id>/blender/*.py`, 합성 `<BlenderShot>`. 절차는 `blender-3d` 스킬
+- 3D 샷: Blender 5.3 헤드리스. 도우미 `engine/blender/mskit.py`, 실행기 `engine/scripts/blender.mjs`, 샷 스크립트 `engine/src/projects/<id>/blender/*.py`, 합성 `<BlenderShot>`. 절차는 `blender-3d` 스킬, 모형은 `blender-modeling`, 카메라·조명은 `blender-look`, 참고 이미지 맞추기는 `blender-reference`(도우미 `engine/blender/msmodel.py`)
 
 ## 자연어 라우팅
 

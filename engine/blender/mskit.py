@@ -190,11 +190,17 @@ class Shot:
                 c = bg.inputs['Color'].default_value
                 amb = bg.inputs['Strength'].default_value * (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2])
         from mathutils import Vector
+        # 해의 세기·방향이 애니메이션되면 0프레임만 보면 안 된다(0프레임에 꺼져 있으면 기준이 0 → 그림자 전체 소실).
+        # 샷 전체에서 바닥을 가장 밝게 비추는 순간을 '해가 다 비추는 밝기'로 쓴다
         sun = 0.0
-        for o in self.scene.objects:
-            if o.type == 'LIGHT' and o.data.type == 'SUN' and not o.hide_render:
-                self.scene.frame_set(0); dl = (o.matrix_world.to_quaternion() @ Vector((0, 0, -1))).normalized()
-                sun += o.data.energy * max(0.0, -dl.z) / math.pi
+        suns = [o for o in self.scene.objects if o.type == 'LIGHT' and o.data.type == 'SUN' and not o.hide_render]
+        for f in range(0, self.frames, max(1, self.frames // 24)) if suns else []:
+            self.scene.frame_set(f); s = 0.0
+            for o in suns:
+                dl = (o.matrix_world.to_quaternion() @ Vector((0, 0, -1))).normalized()
+                s += o.data.energy * max(0.0, -dl.z) / math.pi
+            sun = max(sun, s)
+        self.scene.frame_set(0)
         if sun <= 0: print('[mskit] 경고: shadow_catcher가 있는데 SUN 조명이 없다 → 그림자가 생기지 않는다')
         for (o, mr) in _CATCHERS:
             mr.inputs['From Min'].default_value = amb * 0.98           # 해가 완전히 가려진 밝기 → strength
@@ -231,9 +237,14 @@ class Shot:
         else:
             r.filepath = os.path.join(self.out, '####')
             r.use_file_extension = True
-            bpy.ops.render.render(animation=True)
+            start = int(ARGS.get('start', 0))      # 끊긴 렌더 잇기. 키프레임·물리는 위에서 0부터 다 계산한 뒤라 결과가 같다
+            sc.frame_start = start
+            lock = os.path.join(self.out, 'render.pid')
+            with open(lock, 'w') as fp: fp.write(str(os.getpid()))
+            try: bpy.ops.render.render(animation=True)
+            finally: os.remove(lock)
         dt = time.time() - t0
-        n = len(self.stills) if self.stills is not None else self.frames
+        n = len(self.stills) if self.stills is not None else self.frames - int(ARGS.get('start', 0))
         print(f'[mskit] done {n} frames · {dt:.1f}s · {dt / max(1, n):.2f}s/frame')
         with open(os.path.join(self.out, 'meta.json'), 'w', encoding='utf8') as fp:
             json.dump({'fps': self.fps, 'frames': self.frames, 'w': self.w, 'h': self.h, 'transparent': self.transparent,

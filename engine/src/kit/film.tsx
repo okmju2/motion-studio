@@ -40,6 +40,19 @@ const incoming = (tr: Transition, t: number, w: number, h: number): React.CSSPro
     case 'zoom': return {opacity: clamp((t - 0.42) / 0.2), transform: `scale(${0.72 + 0.28 * ease.enter(clamp((t - 0.35) / 0.65))})`};
     case 'fade': return {opacity: ease.move(t)};
     case 'shutter': return {opacity: t >= 0.5 ? 1 : 0};
+    case 'whip': {
+      // 빠른 팬: 새 장면이 진행 방향에서 들이친다. 속도가 가장 빠른 가운데에서 흐림과 늘어짐이 최대
+      const v = Math.sin(Math.PI * clamp(t)); const sx = dx ? 1 + v * 0.18 : 1, sy = dy ? 1 + v * 0.18 : 1;
+      return {transform: `translate(${dx * (1 - p) * 100}%, ${dy * (1 - p) * 100}%) scale(${sx}, ${sy})`, filter: `blur(${v * 10}px)`};
+    }
+    case 'slats': {
+      // 띠 n개가 번갈아 양옆에서 엇갈려 닫힌다. 띠마다 반 박 정도 어긋난다
+      const n = tr.n ?? 6; const layers = Array.from({length: n}, (_, j) => { const w = ease.move(clamp((t - j * (0.3 / n)) / 0.55)) * 100; /* 0.85에 모두 닫힌다: 느린 꼬리가 남으면 가장자리에 조각이 남아 고장처럼 보인다 */ return {w, left: j % 2 === 0}; });
+      const img = layers.map(() => 'linear-gradient(#000,#000)').join(',');
+      return {maskImage: img, WebkitMaskImage: img, maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat',
+        maskSize: layers.map((l) => `${l.w}% ${100 / n + 0.4}%`).join(','), WebkitMaskSize: layers.map((l) => `${l.w}% ${100 / n + 0.4}%`).join(','),
+        maskPosition: layers.map((l, j) => `${l.left ? 0 : 100}% ${n > 1 ? (j * 100) / (n - 1) : 0}%`).join(','), WebkitMaskPosition: layers.map((l, j) => `${l.left ? 0 : 100}% ${n > 1 ? (j * 100) / (n - 1) : 0}%`).join(',')};
+    }
     default: return {};
   }
 };
@@ -56,6 +69,8 @@ const outgoing = (tr: Transition, t: number): React.CSSProperties => {
       return {transform: `scale(${1 + k * 1.9})`, filter: `blur(${k * 14}px)`, opacity: 1 - clamp((t - 0.42) / 0.2)};
     }
     case 'shutter': return {opacity: t < 0.5 ? 1 : 0};
+    case 'whip': { const v = Math.sin(Math.PI * clamp(t)); return {transform: `translate(${-dx * p * 100}%, ${-dy * p * 100}%) scale(${dx ? 1 + v * 0.18 : 1}, ${dy ? 1 + v * 0.18 : 1})`, filter: `blur(${v * 10}px)`}; }
+    case 'slats': return {transform: `scale(${1 + ease.move(t) * 0.04})`, filter: `brightness(${1 - ease.move(t) * 0.12})`};
     default: return {};
   }
 };
@@ -98,6 +113,9 @@ const SceneBox: React.FC<{inTr?: Transition; outTr?: Transition; inF: number; ou
   return <AbsoluteFill style={{background: bg, overflow: 'hidden', ...style}}>{children}</AbsoluteFill>;
 };
 
+/** 아직 만들지 않은 장면. 그 장면을 그릴 때만 멈춘다(초기 화면 검수에서는 대표 장면만 먼저 만든다) */
+const MissingScene: React.FC<{id: string}> = ({id}) => { throw new Error(`장면 컴포넌트 없음: ${id}`); };
+
 export const Film: React.FC<FilmProps & {project: Project}> = ({project, qa, analysis, noText, textOnly}) => {
   const {timeline: t, theme, scenes, overlay: Overlay} = project;
   const trF = (tr?: Transition) => (tr && tr.type !== 'cut' ? b2f(tr.beats ?? 1, t) : 0);
@@ -106,14 +124,13 @@ export const Film: React.FC<FilmProps & {project: Project}> = ({project, qa, ana
       <AbsoluteFill style={{background: theme.color.bg}}>
         {t.scenes.map((s, i) => {
           const Scene = scenes[s.id];
-          if (!Scene) throw new Error(`장면 컴포넌트 없음: ${s.id}`);
           const from = b2f(sceneStart(t, i), t);
           const len = b2f(sceneStart(t, i) + s.beats, t) - from;
           const next = t.scenes[i + 1]?.in;
           return (
             <Sequence key={s.id} name={s.id} from={from} durationInFrames={len + trF(next)}>
-              <TimeProvider t={t} beats={s.beats} analysis={analysis}>
-                <SceneBox inTr={s.in} outTr={next} inF={trF(s.in)} outF={trF(next)} lenF={len} bg={theme.color.bg}><Scene /></SceneBox>
+              <TimeProvider t={t} beats={s.beats} analysis={analysis} scene={s.id}>
+                <SceneBox inTr={s.in} outTr={next} inF={trF(s.in)} outF={trF(next)} lenF={len} bg={theme.color.bg}>{Scene ? <Scene /> : <MissingScene id={s.id} />}</SceneBox>
               </TimeProvider>
             </Sequence>
           );

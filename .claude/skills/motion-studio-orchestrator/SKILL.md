@@ -18,9 +18,10 @@ Claude Code는 프로젝트 역할 에이전트로 제작을 진행한다. Codex
 | 모드 | 트리거 | 범위 |
 | --- | --- | --- |
 | 풀 제작 | "영상 만들어줘" | Phase 0 → 7 |
+| 프롬프트만 | "프롬프트 먼저 보여줘", "어떻게 만들지 정리해줘" | Phase 0 (제작 프롬프트까지) |
 | 기획만 | "콘셉트부터 보자" | Phase 0 → 1 |
 | 장면 수정 | "2번 장면 더 빠르게" | Phase 3(해당 장면) → 5 → 6 → 7 |
-| 룩 변경 | "색감 바꿔줘" | Phase 2 → 3(영향 장면) → 5 → 6 → 7 |
+| 룩 변경 | "색감 바꿔줘" | Phase 2 → 2.5 → 3(영향 장면) → 5 → 6 → 7 |
 | 소리 수정 | "음악이 밋밋해" | Phase 4 → 7 |
 | 진단만 | "이 영상 뭐가 문제야" | Phase 6 |
 
@@ -37,21 +38,44 @@ Claude Code는 프로젝트 역할 에이전트로 제작을 진행한다. Codex
 
 `id`(영문 소문자-하이픈)를 정하고 `cd engine && node scripts/new.mjs <id> --size WxH --fps N`을 실행한다. `artifacts/<id>/`를 만든다.
 
+### 제작 프롬프트
+
+요청을 `workflow/production-prompt.md` 형식의 **제작 프롬프트**로 바꿔 `artifacts/<id>/00-prompt.md`에 쓴다. 한 줄 목표(전→후), 조건(출처 표시), 톤(이다/아니다), 화면 조건, 3D 여부, 이번 영상의 위험 3개, 성공 조건, 기획 지시를 담는다.
+
+**⛔ 게이트**: `production-prompt.md`의 품질 점검 7개를 모두 통과한다. 사용자에게 6–10줄 요약을 보여준다. "프롬프트만" 모드이거나 "확인할 것"에 질문이 있으면 여기서 멈춘다. 그 외에는 Phase 1로 간다.
+
 ## Phase 1. 기획 — `creative-director`
+
+입력은 `00-prompt.md`다. 비트시트가 프롬프트의 한 줄 목표·톤·화면 조건·위험·성공 조건을 어기면 게이트에서 돌려보낸다.
 
 신규 제작 또는 큰 룩 변경이면 `workflow/motion-references.md`에서 이번 브리프에 맞는 사례를 골라 비트시트에 관찰과 적용 방법을 기록한다.
 
 산출물 `artifacts/<id>/01-beatsheet.md`.
 
-**⛔ 게이트**: ① 핵심 메시지가 한 문장이다 ② 콘셉트 3안이 서로 다른 시각 은유이고 선택 이유가 있다 ③ 모든 장면에 *화면에서 벌어지는 사건*이 동사로 적혀 있다("제목이 나온다"는 불합격) ④ 첫 2초 훅이 있다 ⑤ 카피 글자 수가 장면 시간 안에 읽힌다(9자/초).
+**⛔ 게이트**: ① 핵심 메시지가 한 문장이다 ② 콘셉트 3안이 서로 다른 시각 은유이고 선택 이유가 있다 ③ 모든 장면에 *화면에서 벌어지는 사건*이 동사로 적혀 있다("제목이 나온다"는 불합격) ④ 첫 2초 훅이 있다 ⑤ 카피 글자 수가 장면 시간 안에 읽힌다(9자/초) ⑥ **사건 격자**: 모든 장면에서 사건 간격이 2비트 이하이거나 이유 있는 쉼이다. 절정 장면이 가장 촘촘하다 ⑦ **시그니처 장치**가 한 문장 규칙으로 있고 3회 이상 발전한다 ⑧ `workflow/motif-ledger.md`의 흔한 소재가 주 모티프가 아니다.
 
 사용자에게 메시지·콘셉트·장면 목록을 5~8줄로 보여준다. 사용자가 확인을 원한다고 했거나 핵심 사실이 불확실할 때만 기다리고, 아니면 진행한다.
 
 ## Phase 2. 아트디렉션 — `art-director`
 
-산출물 `artifacts/<id>/02-style.md`, `theme.ts`, 채워진 `timeline.json`(장면·전환·hold·energy).
+산출물 `artifacts/<id>/02-style.md`, `theme.ts`, 채워진 `timeline.json`(장면·전환·hold·energy, 비트시트 사건 격자를 옮긴 `events`·`rests`).
 
 **⛔ 게이트**: ① 시각 모티프 하나가 전 장면을 관통한다 ② 장면마다 구도가 다르다(같은 배치 2회 연속 금지) ③ 전환마다 "왜 이 전환인가"가 있다 ④ 금지 목록(`visual-style`)에 걸리지 않는다.
+
+## Phase 2.5. 초기 화면 검수 — `motion-designer` → `motion-critic`
+
+전체 장면을 만들기 전에 룩과 핵심 동작이 통하는지 먼저 본다. 여기서 고치면 장면 하나, 완성 뒤에 고치면 영상 전체다. 풀 제작과 룩 변경에서 생략하지 않는다.
+
+1. `motion-designer`가 **대표 화면 3장**(훅 · 절정 · 구도가 가장 다른 장면 또는 끝)에 필요한 장면과 공용 모티프만 만든다. 장식·효과음·나머지 장면은 만들지 않는다. 아직 없는 장면은 그 장면을 그릴 때만 오류가 난다.
+2. 세 화면과 **핵심 동작 하나**(시그니처 장치가 처음 작동하는 구간, 1–3비트)를 뽑는다.
+   ```
+   node scripts/verify.mjs <id> --frames 4,14,26   # out/<id>/early/ : 원본 크기 3장 + sheet.png + small.png(작게 보기)
+   node scripts/verify.mjs <id> --strip 8 10       # out/<id>/strip-8-10.png
+   ```
+   3D 샷은 이 단계에서 `blender.mjs … --draft`(절반 해상도)로 만든다. 초안 클립은 최종 렌더에서 막히므로 Phase 3에서 다시 뽑는다.
+3. `motion-critic`을 **초기 화면 모드**로 부른다. 전달할 것은 위 이미지, 시청자, 길이, `motif-ledger.md`뿐이다. 코드·`00-prompt.md`·`02-style.md`·의도는 주지 않는다.
+4. 산출물 `artifacts/<id>/02-early-check.md`. **⛔ 게이트**: `판정: 통과`. 수정이면 지적을 고쳐 같은 비트를 다시 뽑아 본다(최대 2회). 두 번 고쳐도 통과하지 못하면 화면 다듬기를 멈추고 콘셉트·모티프를 다시 고른다(Phase 1–2).
+5. 통과하면 짚어 준 강점을 지키면서 나머지 장면을 만든다.
 
 ## Phase 3. 구현 — `motion-designer`
 
@@ -59,7 +83,7 @@ Claude Code는 프로젝트 역할 에이전트로 제작을 진행한다. Codex
 
 속도 이음새, 힌지·입체 접힘, 2.5D 카메라, 타이포·오디오 싱크가 핵심인 장면은 `.claude/skills/advanced-motion/SKILL.md`에서 해당 기법을 선택한다. 핵심 동작의 준비·결정·정착 프레임과 전환 경계를 구현 후 확인한다. Codex도 이 경로에서 같은 지침을 읽는다.
 
-style에 3D 샷이 지정된 장면은 `.claude/skills/blender-3d/SKILL.md` 순서로 Blender 클립을 먼저 만든다(`node scripts/blender.mjs <id> <shot> --preview` → `--still` → 최종). 클립이 없으면 장면 렌더가 실패한다. Blender 렌더는 장면당 수 분~십여 분 걸리므로 구도·타이밍을 preview와 still에서 끝낸 뒤 한 번만 전체 렌더한다. 3D 샷을 고친 뒤에는 클립을 다시 만들고 Phase 5부터 다시 한다.
+style에 3D 샷이 지정된 장면은 `.claude/skills/blender-3d/SKILL.md` 순서로(모형은 `blender-modeling`, 카메라·조명은 `blender-look`, 참고 이미지가 있으면 `blender-reference`) Blender 클립을 먼저 만든다(`node scripts/blender.mjs <id> <shot> --preview` → `--still` → 최종). 클립이 없으면 장면 렌더가 실패한다. Blender 렌더는 장면당 수 분~십여 분 걸리므로 구도·타이밍을 preview와 still에서 끝낸 뒤 한 번만 전체 렌더한다. 3D 샷을 고친 뒤에는 클립을 다시 만들고 Phase 5부터 다시 한다.
 
 산출물 `engine/src/projects/<id>/`. 장면이 5개를 넘으면 장면별로 나눠 병렬 호출해도 된다. 이때 서로 다른 파일만 맡기고, 공용 모티프 컴포넌트(`motif.tsx`)는 먼저 한 명이 만든다.
 
@@ -79,25 +103,29 @@ node scripts/check.mjs <id>     # 코드·타임라인·테마
 node scripts/verify.mjs <id>    # 레이아웃·대비·가독·움직임 + 비평용 이미지
 ```
 
-FAIL이 있으면 `motion-designer`에게 **FAIL 목록 원문**을 돌려준다. FAIL 0이 되기 전에는 비평으로 가지 않는다. WARN은 고치거나 고치지 않는 이유를 `03-notes.md`에 적는다.
+`verify`의 리듬 판정(`stall`·`event-missing`·`climax`·`under-energy`)은 사건 격자 기준으로 잰다. 고칠 때 회전·맥동을 키워 숫자만 올리지 않는다. 그 구간에 구도가 바뀌는 사건을 넣거나 장면을 줄인다.
+
+FAIL이 있으면 `motion-designer`에게 **FAIL 목록 원문**을 돌려준다. `flash`·`red-flash`·`shimmer`는 `out/<id>/flicker.png`(문제 구간의 연속 프레임)를 함께 준다. FAIL 0이 되기 전에는 비평으로 가지 않는다. WARN은 고치거나 고치지 않는 이유를 `03-notes.md`에 적는다.
 
 ## Phase 6. 비평 루프 — `motion-critic`
 
 | 전달할 것 | 전달하면 안 되는 것 |
 | --- | --- |
-| `out/<id>/contact-sheet.png`, `holds/`, `motion-energy.png`, `strip-*.png`, 시청자, 길이. 메시지와 기획 질문은 첫 관찰 후에 대조 | 장면 코드, `02-style.md`, 제작 의도, 이전 라운드 점수 |
+| `out/<id>/contact-sheet.png`, `holds/`, `motion-energy.png`, `strip-*.png`, 깜빡임 측정값(`verify.json`의 `flicker`)과 있으면 `flicker.png`, 시청자, 길이, `workflow/motif-ledger.md`(이미 나온 화면의 기록). 메시지와 기획 질문은 첫 관찰 후에 대조 | 장면 코드, `00-prompt.md`, `02-style.md`, 제작 의도, 이전 라운드 점수 |
 
 산출물 `artifacts/<id>/04-critique-r{n}.md`.
 
-- **합격**: `critique-rubric`의 판정을 따른다. 필수 수정 0건, 총점 80 이상, 모든 항목 6/10 이상을 확인한다.
+- **합격**: `critique-rubric`의 판정을 따른다. 필수 수정 0건, 총점 80 이상, 모든 항목 6/10 이상을 확인한다. 비평을 받은 뒤 `00-prompt.md`의 '이 영상만의 성공 조건'도 렌더 프레임으로 대조한다(비평가가 아니라 오케스트레이터가 한다).
 - 미달이면 비평의 **상위 3개 지적만** 담당자에게 배분한다(구도·색 → art-director, 움직임 → motion-designer, 소리 → sound-designer). 수정 후 Phase 5부터 다시.
 - 합격하면 납품으로 진행한다. 점수가 같아도 수정 효과는 동일 구간의 성공 조건으로 판단한다. 3라운드에 도달하면 남은 필수 수정과 미확인 항목을 보고하고, 미달 버전은 검토본으로 표시한다.
 
 ## Phase 7. 납품
 
-1. `node scripts/render.mjs <id>` — 검수 기록이 없거나 오래됐으면 스스로 중단한다. 중단 이유를 해결한다. 최종 MP4는 작업 폴더(`engine/out/<id>/`)가 아니라 `결과물/<id>/<id>.mp4`에 저장된다(`--draft`는 작업 폴더). 같은 폴더에 게시용 `정보.md`(제목·설명·출처·길이·남은 약점)를 함께 둔다.
-2. 렌더된 MP4의 파일·길이·해상도를 확인한다. 오디오가 있는 영상은 node scripts/listen.mjs <id>로 최종 MP4를 분석한다. 실패는 수정 후 재검수하고, 경고나 청취하지 못한 부분은 기록한다.
-3. 보고: 파일 절대경로, 길이·해상도, 콘셉트 한 줄, 점수 추이, 남은 약점, 기본값으로 정한 것.
+1. `node scripts/render.mjs <id>` — 검수 기록이 없거나 오래됐으면 스스로 중단한다. 중단 이유를 해결한다. 프로젝트 코드·공용 키트·Blender 클립·이미지가 검수 뒤에 바뀌었거나, 초안·오래된 Blender 클립이 있거나, 타임라인보다 소리가 오래됐어도 멈춘다. 최종 MP4는 작업 폴더(`engine/out/<id>/`)가 아니라 `결과물/<id>/<id>.mp4`에 저장된다(`--draft`는 작업 폴더). 같은 폴더에 게시용 `정보.md`(제목·설명·출처·길이·남은 약점)를 함께 둔다.
+2. 렌더된 MP4의 파일·길이·해상도를 확인한다. `node scripts/flicker.mjs <id>`로 최종 파일의 깜빡임을 다시 잰다(검수 때는 그레인을 끄므로 다를 수 있다). 오디오가 있는 영상은 node scripts/listen.mjs <id>로 최종 MP4를 분석한다. 실패는 수정 후 재검수하고, 경고나 청취하지 못한 부분은 기록한다.
+3. `workflow/motif-ledger.md`의 "이미 쓴 장치"에 이번 영상의 시그니처 장치와 비평에서 고유하다고 인정된 순간을 한 줄 더한다. 비평에서 흔하다고 지적된 소재가 표에 없으면 "흔한 소재"에도 더한다.
+4. 비평에서 새로 반복된 감점이 있으면 `workflow/production-prompt.md`의 "자주 나오는 위험"에 한 줄 더한다.
+5. 보고: 파일 절대경로, 길이·해상도, 콘셉트 한 줄, 점수 추이, 남은 약점, 기본값으로 정한 것.
 
 ## 에이전트를 쓸 수 없을 때
 

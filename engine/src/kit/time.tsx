@@ -2,10 +2,12 @@ import React, {createContext, useContext} from 'react';
 import {useCurrentFrame, useVideoConfig, interpolate} from 'remotion';
 import {ease, type EaseName} from './ease';
 
-export type TransitionType = 'cut' | 'iris' | 'push' | 'wipe' | 'shutter' | 'zoom' | 'fade';
+export type TransitionType = 'cut' | 'iris' | 'push' | 'wipe' | 'shutter' | 'zoom' | 'fade' | 'whip' | 'slats';
 export type Transition = {type: TransitionType; beats?: number; dir?: 'left' | 'right' | 'up' | 'down'; x?: number; y?: number; color?: string;
   /** iris에서 나가는 장면이 커지는 정도(기본 0.07). 앞뒤 장면의 그림을 이어 붙일 때 0 */
-  zoom?: number};
+  zoom?: number;
+  /** slats의 띠 개수(기본 6) */
+  n?: number};
 export type SceneSpec = {
   id: string;
   beats: number;
@@ -17,6 +19,10 @@ export type SceneSpec = {
   hits?: number[];
   /** 0~1. 음악 레이어 양과 움직임 밀도의 기준 */
   energy?: number;
+  /** 사건 격자: [[장면 내 비트, "동사"], …]. 구도가 바뀌는 순간. 간격 2비트 이하(check), 렌더에서 보였는지(verify) */
+  events?: [number, string][];
+  /** 이유 있는 쉼: [[시작 비트, 끝 비트, "독해"|"긴장"|"여운"], …]. 4비트 이하 */
+  rests?: [number, number, string][];
 };
 export type Timeline = {
   id: string; title: string; fps: number; width: number; height: number; bpm: number;
@@ -32,7 +38,8 @@ export const totalBeats = (t: Timeline) => t.scenes.reduce((a, s) => a + s.beats
 export const b2f = (beats: number, t: {bpm: number; fps: number}) => Math.round((beats * 60 * t.fps) / t.bpm);
 export const sceneStart = (t: Timeline, i: number) => t.scenes.slice(0, i).reduce((a, s) => a + s.beats, 0);
 
-type Ctx = {t: Timeline; beats: number; analysis: boolean};
+const clamp = (n: number) => Math.min(1, Math.max(0, n));
+type Ctx = {t: Timeline; beats: number; analysis: boolean; scene?: string};
 const C = createContext<Ctx>(null as never);
 export const TimeProvider: React.FC<Ctx & {children: React.ReactNode}> = ({children, ...v}) => <C.Provider value={v}>{children}</C.Provider>;
 export const useTimeline = () => useContext(C);
@@ -44,13 +51,27 @@ export const useBeat = () => {
   return (f * t.bpm) / (60 * t.fps);
 };
 export const useSceneBeats = () => useContext(C).beats;
+/** 현재 장면의 사건 격자(timeline events) 비트 목록. 장면 코드가 비트시트와 같은 박에 움직이게 할 때 */
+export const useEventBeats = () => { const {t, scene} = useContext(C); return (t.scenes.find((s) => s.id === scene)?.events ?? []).map((e) => e[0]).sort((a, b) => a - b); };
+/**
+ * 사건 계단: beats(기본 = 이 장면의 events)마다 한 단계씩 넘어간다.
+ * i = 지금까지 시작된 사건 수 - 1(-1이면 아직 없음), p = 그 사건의 진행(0→1, dur 비트, 이징 e).
+ * pose[i]에서 pose[i+1]로 넘어가는 식으로 '사건마다 자세가 바뀌는' 안무를 만든다(회전·맥동만으로 버티지 않게).
+ */
+export const useSteps = (beats?: number[], dur = 0.6, e: EaseName = 'enter') => {
+  const b = useBeat(); const ev = useEventBeats(); const list = beats ?? ev;
+  let i = -1; for (let k = 0; k < list.length; k++) if (b >= list[k]) i = k;
+  const p = i < 0 ? 0 : ease[e](clamp((b - list[i]) / Math.max(dur, 1e-4)));
+  /** 자세 배열에서 현재 값: lerp(pose[i], pose[i+1], p). pose 길이 = 사건 수 + 1 (0번 = 첫 사건 전) */
+  const pick = (pose: number[]) => { const c = (k: number) => pose[Math.min(pose.length - 1, Math.max(0, k))]; return i < 0 ? c(0) : c(i) + (c(i + 1) - c(i)) * p; };
+  return {i, p, pick};
+};
 /** 1080 짧은 변 기준 단위. px 대신 u(24)처럼 쓴다. 세로·가로 모두 대응. */
 export const useU = () => {
   const {width, height} = useVideoConfig();
   const k = Math.min(width, height) / 1080;
   return (n: number) => n * k;
 };
-const clamp = (n: number) => Math.min(1, Math.max(0, n));
 /** at 비트에 시작해 dur 비트 동안 0→1 */
 export const useAnim = (at: number, dur = 1, e: EaseName = 'enter') => {
   const b = useBeat();
