@@ -44,6 +44,9 @@ async function sheet(bufs, file, cols, labels = []) {
 
 // ── 1) 정지 프레임 레이아웃 검사
 const safe = t.safe ?? {x: 0.05, y: 0.06};
+// 플랫폼 UI가 덮는 자리(화면 비율 [x0, y0, x1, y1]). "shorts" = 아래 25%(채널명·제목·구독), 아래쪽 절반의 오른쪽 192px(좋아요·댓글·공유 버튼 줄)
+const UI_PRESET = {shorts: [[0, 0.75, 1, 1], [1 - 192 / 1080, 0.5, 1, 1]]};
+const uiRects = typeof t.ui === 'string' ? UI_PRESET[t.ui] ?? [] : t.ui ?? [];
 const cq = await comp(serveUrl, id, {qa: true, analysis: false}, {puppeteerInstance: browser});
 // 컴포넌트는 selectComposition 때의 props를 받으므로 글자 없는 그림용 구성을 따로 고른다
 const cg = await comp(serveUrl, id, {qa: false, analysis: false, noText: true}, {puppeteerInstance: browser}); const co = await comp(serveUrl, id, {qa: false, analysis: false, textOnly: true}, {puppeteerInstance: browser});
@@ -75,6 +78,7 @@ for (let i = 0; i < t.scenes.length; i++) {
       if (!seen.has(x.text)) { seen.add(x.text); chars += Array.from(x.text.replace(/\s/g, '')).length; }
       const sx = safe.x * t.width - 2, sy = safe.y * t.height - 2;
       if (x.x < sx || x.y < sy || x.x + x.w > t.width - sx || x.y + x.h > t.height - sy) add('FAIL', 'safe-area', `${name} 안전영역 이탈 (x${x.x.toFixed(0)}~${(x.x + x.w).toFixed(0)}, y${x.y.toFixed(0)}~${(x.y + x.h).toFixed(0)})`, at);
+      for (const [a0, b0, a1, b1] of uiRects) if (x.x < a1 * t.width && x.x + x.w > a0 * t.width && x.y < b1 * t.height && x.y + x.h > b0 * t.height) { add('FAIL', 'ui-overlap', `${name} 플랫폼 UI(${t.ui === 'shorts' ? '쇼츠 ' : ''}자막·버튼 자리)에 가린다 (x${x.x.toFixed(0)}~${(x.x + x.w).toFixed(0)}, y${x.y.toFixed(0)}~${(x.y + x.h).toFixed(0)})`, at); break; }
       if (x.font < short * 0.022) add('FAIL', 'small-text', `${name} ${x.font.toFixed(0)}px < ${(short * 0.022).toFixed(0)}px`, at);
       const x0 = Math.max(0, Math.floor(x.x)), x1 = Math.min(info.width, Math.ceil(x.x + x.w)), y0 = Math.max(0, Math.floor(x.y)), y1 = Math.min(info.height, Math.ceil(x.y + x.h));
       // 대비·가림: 글자 단위(한 자, 줄 단위 글자는 글자 한 자 폭 칸)마다 획 픽셀을 찾아 획 색과 그 뒤 배경을 비교한다

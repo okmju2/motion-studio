@@ -27,6 +27,8 @@ export type SceneSpec = {
 export type Timeline = {
   id: string; title: string; fps: number; width: number; height: number; bpm: number;
   safe?: {x: number; y: number};
+  /** 플랫폼 UI가 덮는 자리: 'shorts' 또는 [x0, y0, x1, y1] 비율 사각형들. 글자가 닿으면 verify FAIL(ui-overlap) */
+  ui?: 'shorts' | [number, number, number, number][];
   scenes: SceneSpec[];
   music?: {style: string; root: string; mode: string; progression: number[]; gain?: number; file?: string; /** 음악을 끄는 전역 비트 구간 */ mutes?: number[][]} | null;
   /** 목표 음량(LUFS). 이보다 크면 낮춘다 */

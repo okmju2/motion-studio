@@ -69,7 +69,11 @@ const t0 = Date.now();
 console.log(`[blender] ${shotName} · ${frames}프레임 · ${preview ? 'preview' : still ? 'still ' + still : draft ? 'draft' : 'final'}${from ? ` · ${from}프레임부터 이어서` : ''}`);
 const r = from && from === frames ? {status: 0, stdout: '', stderr: ''} : spawnSync(B, bargs, {encoding: 'utf8', maxBuffer: 1 << 28});
 const lines = (r.stdout + r.stderr).split(/\r?\n/);
-for (const l of lines) if (/\[mskit\]|Error|Traceback|^\s+File "|Exception/.test(l) && !/CUEW|HIPEW/.test(l)) console.log('  ' + l);
+// GPU가 도중에 고장 나면 Blender는 정상 종료하지만 그 뒤 프레임이 멈춘 그림으로 채워진다(vacuum-flask section, 2026-12-16). 성공으로 넘기지 않는다
+const GPU = /Shadow buffer full|device lost|GPU_?\w* (?:error|failed)|out of (?:video |GPU )?memory/i; const gpuBad = lines.filter((l) => GPU.test(l)).length;
+for (const l of lines) if (/\[mskit\]|Error|Traceback|^\s+File "|Exception/.test(l) && !/CUEW|HIPEW/.test(l) && !GPU.test(l) && !/\| Saved:/.test(l)) console.log('  ' + l);
+if (gpuBad > 10) { fs.rmSync(stamp, {force: true}); console.error(`[blender] 실패: 렌더 중 GPU 오류 ${gpuBad}건(그림자 버퍼 등). 중간부터 그림이 멈췄을 수 있어 프레임을 쓰지 않습니다. 다른 렌더가 없는 상태에서 같은 명령을 다시 실행하세요(처음부터 다시 뽑습니다)`); process.exit(1); }
+if (gpuBad) console.log(`  [경고] GPU 오류 ${gpuBad}건: 필름스트립에서 그림자가 빠진 프레임이 없는지 본다`);
 if (r.status !== 0) { console.error(`[blender] 실패 (코드 ${r.status}). 위 Traceback을 보세요. Traceback이 없으면 중간에 끊긴 것이니 같은 명령을 다시 실행하면 이어집니다`); process.exit(1); }
 
 const ffmpeg = (() => { const d = mediaBinaries(); return d ? path.join(d, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg') : 'ffmpeg'; })();
